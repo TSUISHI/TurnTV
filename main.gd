@@ -1,7 +1,7 @@
 extends Control
 # ═══════════════════════════════════════════════════════════════════════════════
 # TurnTV メインスクリプト
-# デスクトップの矩形領域をキャプチャし、NTSC/CRTシェーダー（製作中の自作ゲームから移植）を
+# デスクトップの矩形領域をキャプチャし、NTSC/CRTシェーダー（作成中のレトロゲームから移植）を
 # 通して表示するツールです。仕様書: SPEC_TurnTV.md
 #
 # パイプライン:
@@ -27,7 +27,7 @@ const TARGET_SIGNAL: int = 0   # パラメータ適用先: Stage1（NTSC信号�
 const TARGET_DISPLAY: int = 1  # パラメータ適用先: Stage2（CRT表示）です。
 const TARGET_APP: int = 2      # パラメータ適用先: アプリ設定です。
 
-# パラメータ定義表。既定値は製作中の自作ゲームのコンポジットTVプリセットです。
+# パラメータ定義表。既定値は作成中のレトロゲームのコンポジットTVプリセット（Crt_composite_*/Crt_shared_*）です。
 const PARAM_DEFS: Array = [
     {"section": "Stage1: NTSC信号"},
     {"name": "signal_amount", "label": "信号劣化 全体量", "min": 0.0, "max": 1.0, "step": 0.001, "def": 1.0, "target": TARGET_SIGNAL},
