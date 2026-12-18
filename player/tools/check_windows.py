@@ -8,6 +8,7 @@ import socket
 import struct
 import subprocess
 import tempfile
+import time
 
 import av
 import numpy as np
@@ -82,6 +83,16 @@ def main():
         text = result.stdout + result.stderr + (log.read_text(encoding='utf-8') if log.exists() else '')
         if result.returncode != 0 or 'SCRIPT ERROR' in text or 'ERROR:' in text or 'TurnTVReceiver unavailable' in text:
             raise RuntimeError(text)
+        # The packaged decoder may release the clip just after Godot exits.
+        deadline = time.monotonic() + 5
+        while True:
+            try:
+                clip.unlink()
+                break
+            except PermissionError as exc:
+                if getattr(exc, 'winerror', None) != 32 or time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.1)
         print('PASS: bundled Windows decoder (10 frames) and exported player startup')
 
 
