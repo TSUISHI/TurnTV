@@ -315,6 +315,7 @@ func enter_select_mode() -> void:
 
 func _files_dropped(paths: PackedStringArray) -> void:
     if not paths.is_empty():
+        DisplayServer.window_move_to_foreground(get_window().get_window_id())
         open_movie(paths[0])
 
 func open_movie(path: String) -> void:
