@@ -49,5 +49,5 @@ func run() -> void:
     if failures == 0:
         print("PASS: 420i playback, audio clock, pause, timestamp seek, bezel, preset, EOF")
     player.queue_free()
-    await process_frame
+    await create_timer(0.2).timeout
     quit(1 if failures > 0 else 0)
