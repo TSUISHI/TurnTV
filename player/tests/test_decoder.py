@@ -102,6 +102,22 @@ class DecoderTests(unittest.TestCase):
             self.assertLess(fields[0][2]['pts'], .54)
             self.assertTrue(all(e[2]['pts'] >= .51 - 1 / 48000 for e in events if e[0] == 'audio'))
 
+    @unittest.skipUnless(shutil.which('ffmpeg'), 'FFmpeg CLI required for interlaced fixtures')
+    def test_bwdif_outputs_both_instants_and_flushes(self):
+        for order, mode in [('top', 'tff'), ('bottom', 'bff')]:
+            for selection in ['auto', mode]:
+                events = decoder.events(self.root / f'{order}.mpg', mode=selection, deinterlace=True)
+                frames = [h for k, data, h in events if k == 'video']
+                self.assertEqual(len(frames), 50)
+                self.assertTrue(all(h['height'] == 420 and h['parity'] == -1 and
+                                    h['deinterlaced'] for h in frames))
+                np.testing.assert_allclose(np.diff([h['pts'] for h in frames]), .02, atol=1e-6)
+
+    def test_deinterlace_skips_progressive(self):
+        frames = [h for k, _, h in decoder.events(self.progressive, deinterlace=True) if k == 'video']
+        self.assertEqual(len(frames), 25)
+        self.assertFalse(any(h['deinterlaced'] for h in frames))
+
     def test_length_prefixed_wire(self):
         left, right = socket.socketpair()
         try:

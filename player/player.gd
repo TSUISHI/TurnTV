@@ -42,6 +42,12 @@ var audio_playback: AudioStreamGeneratorPlayback
 var audio_capacity := 0
 var submitted_audio := 0
 var audio_write_time := 0.0
+var screen_check := CheckBox.new()
+var deinterlace_check := CheckBox.new()
+var previous_window_mode := Window.MODE_WINDOWED
+var windowed_size := Vector2i(840, 730)
+var modebar: HBoxContainer
+var bottom: VBoxContainer
 var toolbar: HBoxContainer
 var transport: HBoxContainer
 var seek_slider: HSlider
@@ -106,6 +112,21 @@ func _ready() -> void:
             call_deferred("open_movie", arg)
             break
 
+func _build_extra_options(vbox: VBoxContainer) -> void:
+    screen_check.text = "画面全体表示"
+    screen_check.tooltip_text = "ウィンドウ枠と操作バーを隠します。Escで元に戻ります。"
+    screen_check.focus_mode = Control.FOCUS_NONE
+    screen_check.toggled.connect(_set_screen_only)
+    vbox.add_child(screen_check)
+    deinterlace_check.text = "インターレース解除"
+    deinterlace_check.tooltip_text = "各フィールドの欠けたラインを補間し、420pで表示します。"
+    deinterlace_check.focus_mode = Control.FOCUS_NONE
+    deinterlace_check.toggled.connect(func(_enabled: bool):
+        if decoder_pid > 0:
+            seek_to(position_seconds)
+    )
+    vbox.add_child(deinterlace_check)
+
 func _build_param_row(vbox: VBoxContainer, definition: Dictionary) -> void:
     if definition["name"] in ["capture_interval", "canvas_width", "canvas_height", "interlace_enabled", "interlace_bob_px", "interlace_dim"]:
         return
@@ -153,7 +174,7 @@ func _build_player_ui() -> void:
     _button(toolbar, "+10秒", func(): seek_to(position_seconds + 10.0))
     _button(toolbar, "映像調整", func(): param_panel.visible = not param_panel.visible)
     _button(toolbar, "全画面", toggle_fullscreen)
-    var modebar := HBoxContainer.new()
+    modebar = HBoxContainer.new()
     modebar.position = Vector2(8, 42)
     add_child(modebar)
     var field_select := OptionButton.new()
@@ -170,7 +191,7 @@ func _build_player_ui() -> void:
     loop_check.toggled.connect(func(on: bool): loop_enabled = on)
     modebar.add_child(loop_check)
 
-    var bottom := VBoxContainer.new()
+    bottom = VBoxContainer.new()
     bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
     bottom.offset_left = 10
     bottom.offset_right = -10
@@ -269,6 +290,8 @@ func _start_decoder(target: float, remain_paused: bool) -> void:
     token = Crypto.new().generate_random_bytes(24).hex_encode()
     var args := PackedStringArray(["--port", str(port), "--token", token,
         "--position", str(target), "--field-order", field_order, movie_path])
+    if deinterlace_check.button_pressed:
+        args.insert(args.size() - 1, "--deinterlace")
     var base_dir := OS.get_executable_path().get_base_dir()
     var packaged := base_dir.path_join("turntv_decoder.exe" if OS.get_name() == "Windows" else "turntv_decoder")
     if FileAccess.file_exists(packaged):
@@ -341,7 +364,25 @@ func seek_to(target: float) -> void:
     var upper := maxf(duration - 0.001, 0.0) if duration > 0.0 else maxf(target, 0.0)
     _start_decoder(clampf(target, 0.0, upper), paused)
 
+func _set_screen_only(enabled: bool) -> void:
+    var win := get_window()
+    if enabled:
+        previous_window_mode = win.mode
+        if win.mode == Window.MODE_WINDOWED:
+            windowed_size = win.size
+    param_panel.hide()
+    toolbar.visible = not enabled
+    modebar.visible = not enabled
+    bottom.visible = not enabled
+    win.mode = Window.MODE_FULLSCREEN if enabled else previous_window_mode
+    _update_tv_layout()
+
 func toggle_fullscreen() -> void:
+    if screen_check.button_pressed:
+        screen_check.button_pressed = false
+        return
+    if get_window().mode == Window.MODE_WINDOWED:
+        windowed_size = get_window().size
     get_window().mode = Window.MODE_WINDOWED if get_window().mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 
 func _now() -> float:
@@ -518,6 +559,8 @@ func _show_video(packet: Dictionary) -> void:
     display_material.set_shader_parameter("actual_interlaced", current_field >= 0)
     display_material.set_shader_parameter("field_parity", maxi(0, current_field))
     var mode_text := "420i / %.2f fields/s" % (fps * 2.0) if current_field >= 0 else "420p / %.2f fps" % fps
+    if packet.get("deinterlaced", false):
+        mode_text = "420p / %.2f fps（解除）" % (fps * 2.0)
     status_label.text = "%s — %s / 中央4:3" % [movie_path.get_file(), mode_text]
     var refresh := DisplayServer.screen_get_refresh_rate(get_window().current_screen)
     if current_field >= 0 and refresh > 0 and refresh + 0.1 < fps * 2.0:
@@ -581,8 +624,11 @@ func _update_tv_layout() -> void:
         return
     var win_size := Vector2(get_window().size)
     var view_area := Rect2(Vector2(0, 82), Vector2(win_size.x, maxf(1.0, win_size.y - 182)))
+    if screen_check.button_pressed:
+        view_area = Rect2(Vector2.ZERO, win_size)
     var margin := clampf(minf(view_area.size.x, view_area.size.y) * 0.06, 8.0, 160.0) if bool(param_values.get("bezel_enabled", false)) else 0.0
-    var available := (view_area.size - Vector2.ONE * (margin + 4.0) * 2.0).max(Vector2.ONE)
+    var inset := 0.0 if screen_check.button_pressed and margin == 0.0 else margin + 4.0
+    var available := (view_area.size - Vector2.ONE * inset * 2.0).max(Vector2.ONE)
     var scale_factor := minf(available.x / VIDEO_SIZE.x, available.y / VIDEO_SIZE.y)
     tv_display.size = Vector2(VIDEO_SIZE) * scale_factor
     tv_display.position = view_area.position + (view_area.size - tv_display.size) * 0.5
@@ -609,7 +655,7 @@ func _unhandled_input(event: InputEvent) -> void:
         KEY_RIGHT: seek_to(position_seconds + 5.0)
         KEY_F11: toggle_fullscreen()
         KEY_ESCAPE:
-            if get_window().mode == Window.MODE_FULLSCREEN:
+            if screen_check.button_pressed or get_window().mode == Window.MODE_FULLSCREEN:
                 toggle_fullscreen()
             else:
                 param_panel.hide()
@@ -633,7 +679,11 @@ func _fail(message: String) -> void:
 func _save_settings() -> void:
     var file := FileAccess.open(PLAYER_SETTINGS, FileAccess.WRITE)
     if file:
-        file.store_string(JSON.stringify({"version": 2, "params": param_values, "volume": volume_value, "window_size": [get_window().size.x, get_window().size.y]}, "  "))
+        if get_window().mode == Window.MODE_WINDOWED and not screen_check.button_pressed:
+            windowed_size = get_window().size
+        file.store_string(JSON.stringify({"version": 2, "params": param_values, "volume": volume_value,
+            "deinterlace": deinterlace_check.button_pressed,
+            "window_size": [windowed_size.x, windowed_size.y]}, "  "))
 
 func _load_settings() -> void:
     if not FileAccess.file_exists(PLAYER_SETTINGS):
@@ -641,6 +691,7 @@ func _load_settings() -> void:
     var parsed = JSON.parse_string(FileAccess.get_file_as_string(PLAYER_SETTINGS))
     if not parsed is Dictionary:
         return
+    deinterlace_check.set_pressed_no_signal(bool(parsed.get("deinterlace", false)))
     var values = parsed.get("params", {})
     if values is Dictionary:
         if values.has("reflection_amount"):

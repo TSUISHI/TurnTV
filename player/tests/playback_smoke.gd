@@ -13,6 +13,7 @@ func check(condition: bool, message: String) -> void:
 func run() -> void:
     var player = load("res://player/player.tscn").instantiate()
     root.add_child(player)
+    player.deinterlace_check.set_pressed_no_signal(false)
     if OS.get_environment("TURNTV_REQUIRE_NATIVE") == "1":
         check(player.receiver != null, "native receiver loaded")
     var texture: Texture2D = player.bezel_material.get_shader_parameter("bezel_texture")
@@ -42,6 +43,18 @@ func run() -> void:
         await create_timer(0.03).timeout
     check(player.paused, "seek preserves pause")
     check(player.last_video_pts >= 0.8 and player.last_video_pts < 0.85, "accurate field seek")
+    for enabled in [true, false]:
+        player.deinterlace_check.button_pressed = enabled
+        timeout = Time.get_ticks_msec() + 10000
+        while player.buffering and Time.get_ticks_msec() < timeout:
+            await create_timer(0.03).timeout
+        check(player.paused and abs(player.position_seconds - 0.8) < 0.001, "option preserves pause and time")
+        check(player.capture_texture.get_height() == (420 if enabled else 210), "deinterlace output height")
+        check(player.display_material.get_shader_parameter("actual_interlaced") != enabled, "field mask")
+    player.screen_check.button_pressed = true
+    check(not player.toolbar.visible and not player.modebar.visible and not player.bottom.visible, "hide controls")
+    player.toggle_fullscreen()
+    check(player.toolbar.visible and player.modebar.visible and player.bottom.visible, "restore controls")
     player._apply_param("bezel_enabled", true)
     check(player.bezel_rect.visible, "inherited reflective bezel")
     player._apply_preset(player.PRESET_CRT_STUDIO)

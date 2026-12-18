@@ -402,6 +402,10 @@ func _build_close_button() -> void:
     add_child(close_button)
 
 
+func _build_extra_options(_vbox: VBoxContainer) -> void:
+    pass
+
+
 # 右クリックで開くパラメータ調節パネルを作ります。
 func _build_param_panel() -> void:
     param_panel = PanelContainer.new()
@@ -438,6 +442,7 @@ func _build_param_panel() -> void:
     reset_button.pressed.connect(_reset_params_to_default)
     button_row.add_child(reset_button)
 
+    _build_extra_options(vbox)
     var preset_label: Label = Label.new()
     preset_label.text = "映像プリセット（適用後も個別調整できます）"
     vbox.add_child(preset_label)

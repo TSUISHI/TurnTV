@@ -1,6 +1,6 @@
 """turnTVPlayer decoder: timestamped RGB frames/fields and stereo PCM over loopback.
 
-No deinterlacer is used. FFmpeg's separatefields preserves the two source instants.
+Default: separatefields preserves both source instants. Optional BWDIF emits one frame per field.
 Godot presents each 560x210 field on its matching lines of a 560x420 raster.
 """
 from __future__ import annotations
@@ -78,8 +78,9 @@ def plane_signature(frame, parity=None):
 
 
 class VideoConverter:
-    def __init__(self, stream, mode="auto"):
+    def __init__(self, stream, mode="auto", deinterlace=False):
         self.stream, self.mode = stream, mode
+        self.deinterlace = deinterlace
         self.key = None
         self.separator = self.converter = None
         self.orders = deque()
@@ -95,7 +96,13 @@ class VideoConverter:
             self.key = key
             self.separator = self.converter = None
             self.orders.clear()
-        if interlaced:
+        if interlaced and self.deinterlace:
+            if self.separator is None:
+                self.separator = graph_for(frame, [
+                    ("bwdif", f"mode=send_field:parity={self.mode}:deint=all")])
+            self.separator.push(frame)
+            yield from self._separated()
+        elif interlaced:
             # FFmpeg separates before scaling/converting chroma; fields never mix.
             if self.separator is None:
                 filters = [] if self.mode == "auto" else [("setfield", self.mode)]
@@ -111,6 +118,9 @@ class VideoConverter:
 
     def _separated(self):
         for field in pull_all(self.separator):
+            if self.deinterlace:
+                yield self._resize(field, -1, deinterlaced=True)
+                continue
             record = self.orders[0]
             if record["first"] is None:
                 signature = plane_signature(field)
@@ -122,7 +132,7 @@ class VideoConverter:
                 self.orders.popleft()
             yield self._resize(field, parity)
 
-    def _resize(self, frame, parity):
+    def _resize(self, frame, parity, deinterlaced=False):
         interlaced = parity >= 0
         full_height = frame.height * (2 if interlaced else 1)
         cw, ch, cx, cy = crop_rect(frame.width, full_height,
@@ -137,7 +147,7 @@ class VideoConverter:
             ])
         self.converter.push(frame)
         result = self.converter.pull()
-        return result, parity
+        return result, parity, deinterlaced
 
     def flush(self):
         if self.separator is not None:
@@ -145,7 +155,7 @@ class VideoConverter:
             yield from self._separated()
 
 
-def events(path, position=0.0, mode="auto"):
+def events(path, position=0.0, mode="auto", deinterlace=False):
     import av
     with av.open(str(path)) as container:
         if not container.streams.video:
@@ -166,12 +176,12 @@ def events(path, position=0.0, mode="auto"):
         if position > 2.0:
             container.seek(int((position + origin - 2.0) / video.time_base),
                            stream=video, backward=True, any_frame=False)
-        converter = VideoConverter(video, mode)
+        converter = VideoConverter(video, mode, deinterlace)
         resampler = av.AudioResampler(format="flt", layout="stereo", rate=AUDIO_RATE) if audio else None
         fallback_time = origin + position
         streams = [video] + ([audio] if audio else [])
 
-        def video_event(result, parity):
+        def video_event(result, parity, deinterlaced):
             timestamp = float(result.pts * result.time_base) - origin
             if timestamp + 0.000001 < position:
                 return None
@@ -184,7 +194,7 @@ def events(path, position=0.0, mode="auto"):
                 import numpy as np
                 payload = np.ndarray((result.height, WIDTH * 3), dtype=np.uint8,
                                      buffer=plane, strides=(plane.line_size, 1)).tobytes()
-            return "video", payload, dict(pts=timestamp, parity=parity,
+            return "video", payload, dict(pts=timestamp, parity=parity, deinterlaced=deinterlaced,
                                          width=WIDTH, height=result.height)
 
         def audio_events(frame):
@@ -219,14 +229,14 @@ def events(path, position=0.0, mode="auto"):
                     if not frame.duration:
                         frame.duration = max(1, round(1 / fps / frame.time_base))
                     fallback_time = float(frame.pts * frame.time_base) + 1 / fps
-                    for result, parity in converter.convert(frame):
-                        event = video_event(result, parity)
+                    for result, parity, deinterlaced in converter.convert(frame):
+                        event = video_event(result, parity, deinterlaced)
                         if event:
                             yield event
                 else:
                     yield from audio_events(frame)
-        for result, parity in converter.flush():
-            event = video_event(result, parity)
+        for result, parity, deinterlaced in converter.flush():
+            event = video_event(result, parity, deinterlaced)
             if event:
                 yield event
         if resampler:
@@ -240,6 +250,7 @@ def main():
     parser.add_argument("--token", required=True)
     parser.add_argument("--position", type=float, default=0)
     parser.add_argument("--field-order", choices=("auto", "tff", "bff", "progressive"), default="auto")
+    parser.add_argument("--deinterlace", action="store_true")
     parser.add_argument("path", type=Path)
     args = parser.parse_args()
     with socket.create_connection(("127.0.0.1", args.port), timeout=10) as sock:
@@ -247,7 +258,7 @@ def main():
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         send(sock, "hello", token=args.token)
         try:
-            for kind, payload, metadata in events(args.path, max(0, args.position), args.field_order):
+            for kind, payload, metadata in events(args.path, max(0, args.position), args.field_order, args.deinterlace):
                 send(sock, kind, payload, **metadata)
         except (BrokenPipeError, ConnectionResetError):
             return
