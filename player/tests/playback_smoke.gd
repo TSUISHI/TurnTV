@@ -46,6 +46,14 @@ func run() -> void:
         print("EOF diagnostics: ", player.eof, " pos=", player.position_seconds, " duration=", player.duration, " vq=", player.video_queue.size(), " aq=", player.queued_audio, " submitted=", player.submitted_audio, " capacity=", player.audio_capacity, " available=", player.audio_playback.get_frames_available() if player.audio_playback else -1)
     check(player.decoder_pid < 0 and player.paused, "clean end of playback")
     check(not player.error_dialog.visible, "no decoder errors")
+    player.toggle_pause()
+    timeout = Time.get_ticks_msec() + 10000
+    while player.buffering and Time.get_ticks_msec() < timeout:
+        await create_timer(0.03).timeout
+    await create_timer(0.15).timeout
+    check(not player.paused and player.position_seconds < 1.0, "play after EOF restarts from beginning")
+    player.stop_movie()
+    check(player.paused and player.position_seconds == 0.0, "stop clears transport")
     if failures == 0:
         print("PASS: 420i playback, audio clock, pause, timestamp seek, bezel, preset, EOF")
     player.queue_free()

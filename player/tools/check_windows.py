@@ -1,0 +1,89 @@
+"""Exercise the distributed decoder and start the exported player headlessly."""
+import argparse
+from fractions import Fraction
+import json
+from pathlib import Path
+import secrets
+import socket
+import struct
+import subprocess
+import tempfile
+
+import av
+import numpy as np
+
+
+def exact(connection, count):
+    data = bytearray()
+    while len(data) < count:
+        chunk = connection.recv(count - len(data))
+        if not chunk:
+            raise RuntimeError('Decoder closed its connection before EOF')
+        data.extend(chunk)
+    return data
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('directory', type=Path)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix='turntvplayer-check-') as temporary:
+        root = Path(temporary)
+        clip = root / 'test video.mkv'
+        with av.open(str(clip), 'w') as container:
+            video = container.add_stream('ffv1', rate=25)
+            video.codec_context.width = 640
+            video.codec_context.height = 360
+            video.codec_context.pix_fmt = 'bgr0'
+            for index in range(10):
+                image = np.zeros((360, 640, 3), dtype=np.uint8)
+                image[:, :, index % 3] = 200
+                frame = av.VideoFrame.from_ndarray(image, format='rgb24')
+                frame.pts, frame.time_base = index, Fraction(1, 25)
+                container.mux(video.encode(frame))
+            container.mux(video.encode(None))
+        token = secrets.token_hex(16)
+        with socket.socket() as server:
+            server.bind(('127.0.0.1', 0))
+            server.listen(1)
+            server.settimeout(60)
+            decoder = args.directory.resolve() / 'turntv_decoder.exe'
+            process = subprocess.Popen([str(decoder), '--port', str(server.getsockname()[1]),
+                                        '--token', token, str(clip)])
+            try:
+                connection, _ = server.accept()
+                frames = 0
+                with connection:
+                    connection.settimeout(60)
+                    while True:
+                        header_size = struct.unpack('<I', exact(connection, 4))[0]
+                        header = json.loads(exact(connection, header_size))
+                        body = exact(connection, header['bytes'])
+                        if header['type'] == 'hello':
+                            assert header['token'] == token
+                        elif header['type'] == 'video':
+                            assert (header['width'], header['height'], header['parity']) == (560, 420, -1)
+                            assert len(body) == 560 * 420 * 3
+                            frames += 1
+                        elif header['type'] == 'error':
+                            raise RuntimeError(header['message'])
+                        elif header['type'] == 'eof':
+                            break
+                assert frames == 10, frames
+                assert process.wait(timeout=10) == 0
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+        log = root / 'player.log'
+        result = subprocess.run([str(args.directory.resolve() / 'turnTVPlayer.exe'),
+            '--headless', '--max-fps', '60', '--quit-after', '300', '--log-file', str(log),
+            '--', str(clip)], capture_output=True, text=True, errors='replace', timeout=40)
+        text = result.stdout + result.stderr + (log.read_text(encoding='utf-8') if log.exists() else '')
+        if result.returncode != 0 or 'SCRIPT ERROR' in text or 'ERROR:' in text:
+            raise RuntimeError(text)
+        print('PASS: bundled Windows decoder (10 frames) and exported player startup')
+
+
+if __name__ == '__main__':
+    main()

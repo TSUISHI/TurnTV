@@ -289,7 +289,7 @@ func toggle_pause() -> void:
         enter_select_mode()
         return
     if decoder_pid < 0:
-        _start_decoder(position_seconds, false)
+        _start_decoder(0.0 if eof else position_seconds, false)
         return
     if not paused:
         position_seconds = _clock()

@@ -36,6 +36,8 @@ jobs:
           "GODOT=$env:RUNNER_TEMP/godot/Godot_v4.6-stable_win64.exe" >> $env:GITHUB_ENV
       - name: Build player and bundled decoder
         run: python player/tools/build_windows.py --output dist/turnTVPlayer
+      - name: Check bundled decoder and player startup
+        run: python player/tools/check_windows.py dist/turnTVPlayer
       - uses: actions/upload-artifact@v4
         with:
           name: turnTVPlayer-Windows-x64

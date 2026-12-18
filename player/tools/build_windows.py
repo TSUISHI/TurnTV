@@ -64,6 +64,8 @@ application/product_version="0.1.0.0"
         run(args.godot, '--headless', '--editor', '--path', project, '--quit')
         run(args.godot, '--headless', '--path', project, '--export-release',
             'turnTVPlayer', output / 'turnTVPlayer.exe')
+    if not (output / 'turnTVPlayer.exe').is_file():
+        raise RuntimeError('Godot export did not produce turnTVPlayer.exe')
     shutil.copy2(repo / 'player/README.md', output / 'README.md')
     shutil.copy2(repo / 'LICENCE', output / 'TurnTV-LICENCE.txt')
     shutil.copy2(repo / 'player/THIRD_PARTY.md', output / 'THIRD_PARTY.md')
@@ -81,7 +83,7 @@ application/product_version="0.1.0.0"
                     destination.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(source, destination)
     print(f'Built {output / "turnTVPlayer.exe"}')
-    print('turntv_decoder.exe と同じフォルダーのまま配布してください。')
+    print('Distribute turnTVPlayer.exe and turntv_decoder.exe together.')
 
 
 if __name__ == '__main__':
