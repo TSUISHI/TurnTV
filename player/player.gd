@@ -24,6 +24,7 @@ var queued_audio := 0
 var eof := false
 var paused := true
 var buffering := false
+var foreground_pending := false
 var has_audio := false
 var audio_finished := false
 var movie_path := ""
@@ -315,7 +316,6 @@ func enter_select_mode() -> void:
 
 func _files_dropped(paths: PackedStringArray) -> void:
     if not paths.is_empty():
-        DisplayServer.window_move_to_foreground(get_window().get_window_id())
         open_movie(paths[0])
 
 func open_movie(path: String) -> void:
@@ -323,10 +323,11 @@ func open_movie(path: String) -> void:
     get_window().title = "turnTVPlayer — " + path.get_file()
     duration = 0.0
     dropped_fields = 0
-    _start_decoder(0.0, false)
+    _start_decoder(0.0, false, true)
 
-func _start_decoder(target: float, remain_paused: bool) -> void:
+func _start_decoder(target: float, remain_paused: bool, foreground_on_start := false) -> void:
     _stop_decoder()
+    foreground_pending = foreground_on_start
     seek_origin = target
     position_seconds = target
     last_video_pts = target
@@ -372,6 +373,7 @@ func _start_decoder(target: float, remain_paused: bool) -> void:
     _update_play_button()
 
 func _stop_decoder() -> void:
+    foreground_pending = false
     click_timer.stop()
     if receiver != null:
         receiver.stop()
@@ -408,7 +410,7 @@ func toggle_pause() -> void:
         enter_select_mode()
         return
     if decoder_pid < 0:
-        _start_decoder(0.0 if eof else position_seconds, false)
+        _start_decoder(0.0 if eof else position_seconds, false, true)
         return
     if not paused:
         position_seconds = _clock()
@@ -489,6 +491,9 @@ func _process(delta: float) -> void:
             due = video_queue.pop_front()
         if not due.is_empty():
             _show_video(due, preceding)
+            if foreground_pending:
+                foreground_pending = false
+                _raise_after_draw(decoder_pid)
         if has_audio and not audio_finished and eof and queued_audio == 0 and audio_playback != null:
             if audio_capacity - audio_playback.get_frames_available() == 0:
                 clock_origin = position_seconds
@@ -510,6 +515,12 @@ func _process(delta: float) -> void:
     if not dragging_seek:
         seek_slider.set_value_no_signal(position_seconds)
     time_label.text = "%s / %s" % [_time_text(position_seconds), _time_text(duration)]
+
+func _raise_after_draw(pid: int) -> void:
+    # The drag source may reclaim focus until drop handling has returned.
+    await RenderingServer.frame_post_draw
+    if decoder_pid == pid and not paused and not buffering:
+        DisplayServer.window_move_to_foreground(get_window().get_window_id())
 
 func _receive() -> void:
     if eof:
