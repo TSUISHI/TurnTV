@@ -1,0 +1,247 @@
+"""turnTVPlayer decoder: timestamped RGB frames/fields and stereo PCM over loopback.
+
+No deinterlacer is used. FFmpeg's separatefields preserves the two source instants.
+Godot presents each 560x210 field on its matching lines of a 560x420 raster.
+"""
+from __future__ import annotations
+
+import argparse
+from collections import deque
+from fractions import Fraction
+import json
+import math
+import socket
+import struct
+import sys
+from pathlib import Path
+
+WIDTH, HEIGHT, AUDIO_RATE = 560, 420, 48000
+
+
+def send(sock, kind, data=b"", **metadata):
+    header = json.dumps(dict(type=kind, bytes=len(data), **metadata),
+                        ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    sock.sendall(struct.pack("<I", len(header)) + header + data)
+
+
+def crop_rect(width, height, sar=Fraction(1), interlaced=False):
+    """Centered 4:3 display crop, accounting for non-square DVD/DV pixels."""
+    sar = float(sar or 1)
+    if not math.isfinite(sar) or sar <= 0:
+        sar = 1.0
+    cw = min(width, int(height * 4 / 3 / sar))
+    ch = min(height, int(width * sar * 3 / 4))
+    # Chroma alignment; interlaced vertical cropping must preserve line parity.
+    align = 4 if interlaced else 2
+    cw = max(2, cw // 2 * 2)
+    ch = max(align, ch // align * align)
+    return cw, ch, ((width - cw) // 4) * 2, ((height - ch) // (2 * align)) * align
+
+
+def graph_for(frame, filters):
+    import av
+    graph = av.filter.Graph()
+    previous = graph.add_buffer(template=frame)
+    for name, args in filters:
+        node = graph.add(name, args)
+        previous.link_to(node)
+        previous = node
+    previous.link_to(graph.add("buffersink"))
+    graph.configure()
+    return graph
+
+
+def pull_all(graph):
+    import av
+    while True:
+        try:
+            yield graph.pull()
+        except (av.error.BlockingIOError, av.error.EOFError):
+            return
+
+
+def plane_signature(frame, parity=None):
+    """Compare original luma rows with separatefields output to read actual TFF/BFF.
+
+    PyAV exposes interlaced_frame but not AV_FRAME_FLAG_TOP_FIELD_FIRST. Reading
+    the separated luma rows avoids assuming a codec-wide field order, including
+    streams whose field order changes. Equal fields use the codec fallback.
+    """
+    plane = frame.planes[0]
+    raw = memoryview(plane)
+    rows = min(8, frame.height // 2) if parity is not None else min(8, frame.height)
+    return b"".join(raw[((2 * y + parity) if parity is not None else y) * plane.line_size:
+                        ((2 * y + parity) if parity is not None else y) * plane.line_size + min(frame.width, 128)]
+                    for y in range(rows))
+
+
+class VideoConverter:
+    def __init__(self, stream, mode="auto"):
+        self.stream, self.mode = stream, mode
+        self.key = None
+        self.separator = self.converter = None
+        self.orders = deque()
+
+    def convert(self, frame):
+        interlaced = self.mode in ("tff", "bff") or (self.mode == "auto" and frame.interlaced_frame)
+        sar = self.stream.sample_aspect_ratio or Fraction(1)
+        key = frame.width, frame.height, frame.format.name, interlaced, sar
+        if key != self.key:
+            if self.separator is not None:
+                self.separator.push(None)
+                yield from self._separated()
+            self.key = key
+            self.separator = self.converter = None
+            self.orders.clear()
+        if interlaced:
+            # FFmpeg separates before scaling/converting chroma; fields never mix.
+            if self.separator is None:
+                filters = [] if self.mode == "auto" else [("setfield", self.mode)]
+                self.separator = graph_for(frame, filters + [("separatefields", "")])
+            fallback = 1 if int(self.stream.codec_context.field_order) in (3, 4) else 0
+            forced = {"tff": 0, "bff": 1}.get(self.mode)
+            self.orders.append(dict(top=plane_signature(frame, 0), bottom=plane_signature(frame, 1),
+                                    first=forced, fallback=fallback, index=0))
+            self.separator.push(frame)
+            yield from self._separated()
+        else:
+            yield self._resize(frame, -1)
+
+    def _separated(self):
+        for field in pull_all(self.separator):
+            record = self.orders[0]
+            if record["first"] is None:
+                signature = plane_signature(field)
+                top, bottom = signature == record["top"], signature == record["bottom"]
+                record["first"] = (0 if top else 1) if top != bottom else record["fallback"]
+            parity = record["first"] ^ record["index"]
+            record["index"] += 1
+            if record["index"] == 2:
+                self.orders.popleft()
+            yield self._resize(field, parity)
+
+    def _resize(self, frame, parity):
+        interlaced = parity >= 0
+        full_height = frame.height * (2 if interlaced else 1)
+        cw, ch, cx, cy = crop_rect(frame.width, full_height,
+                                   self.stream.sample_aspect_ratio, interlaced)
+        if interlaced:
+            ch, cy = ch // 2, cy // 2
+        if self.converter is None:
+            self.converter = graph_for(frame, [
+                ("crop", f"{cw}:{ch}:{cx}:{cy}"),
+                ("scale", f"{WIDTH}:{HEIGHT // 2 if interlaced else HEIGHT}:flags=bicubic"),
+                ("format", "pix_fmts=rgb24"),
+            ])
+        self.converter.push(frame)
+        result = self.converter.pull()
+        return result, parity
+
+    def flush(self):
+        if self.separator is not None:
+            self.separator.push(None)
+            yield from self._separated()
+
+
+def events(path, position=0.0, mode="auto"):
+    import av
+    with av.open(str(path)) as container:
+        if not container.streams.video:
+            raise ValueError("動画ストリームがありません。")
+        video = container.streams.video[0]
+        audio = next(iter(container.streams.audio), None)
+        origin = float(container.start_time or 0) / av.time_base
+        fps = float(video.average_rate or video.guessed_rate or 30)
+        if not math.isfinite(fps) or fps <= 0:
+            fps = 30.0
+        duration = float(container.duration or 0) / av.time_base
+        yield "info", b"", dict(duration=duration, fps=fps, audio=audio is not None,
+                                width=WIDTH, height=HEIGHT, position=position,
+                                field_order=int(video.codec_context.field_order))
+        # Seek to a video keyframe with preroll, then discard by PTS. Avoid
+        # byte-oriented near-start MPEG-PS seeks, which can split MP2 packets.
+        if position > 2.0:
+            container.seek(int((position + origin - 2.0) / video.time_base),
+                           stream=video, backward=True, any_frame=False)
+        converter = VideoConverter(video, mode)
+        resampler = av.AudioResampler(format="flt", layout="stereo", rate=AUDIO_RATE) if audio else None
+        fallback_time = origin + position
+        streams = [video] + ([audio] if audio else [])
+
+        def video_event(result, parity):
+            timestamp = float(result.pts * result.time_base) - origin
+            if timestamp + 0.000001 < position:
+                return None
+            payload = result.to_ndarray().tobytes()
+            return "video", payload, dict(pts=timestamp, parity=parity,
+                                         width=WIDTH, height=result.height)
+
+        def audio_events(frame):
+            for samples in resampler.resample(frame):
+                timestamp = float(samples.pts * samples.time_base) - origin
+                trim = max(0, round((position - timestamp) * AUDIO_RATE))
+                if trim >= samples.samples:
+                    continue
+                pcm = samples.to_ndarray().reshape(-1, 2)[trim:]
+                yield "audio", pcm.astype("<f4", copy=False).tobytes(), dict(
+                    pts=timestamp + trim / AUDIO_RATE, samples=len(pcm))
+
+        decoded_streams = set()
+        skipped_seek_packets = 0
+        for packet in container.demux(streams):
+            try:
+                decoded = packet.decode()
+            except av.error.InvalidDataError:
+                # MPEG program streams may seek into an incomplete audio packet.
+                # Only recover before that stream's first successfully decoded
+                # frame after a seek; ongoing corruption remains an error.
+                if position > 0 and packet.stream.index not in decoded_streams and skipped_seek_packets < 256:
+                    skipped_seek_packets += 1
+                    continue
+                raise
+            for frame in decoded:
+                decoded_streams.add(packet.stream.index)
+                if isinstance(frame, av.VideoFrame):
+                    if frame.pts is None:
+                        frame.time_base = Fraction(1, 90000)
+                        frame.pts = round(fallback_time * 90000)
+                    if not frame.duration:
+                        frame.duration = max(1, round(1 / fps / frame.time_base))
+                    fallback_time = float(frame.pts * frame.time_base) + 1 / fps
+                    for result, parity in converter.convert(frame):
+                        event = video_event(result, parity)
+                        if event:
+                            yield event
+                else:
+                    yield from audio_events(frame)
+        for result, parity in converter.flush():
+            event = video_event(result, parity)
+            if event:
+                yield event
+        if resampler:
+            yield from audio_events(None)
+        yield "eof", b"", {}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--port", type=int, required=True)
+    parser.add_argument("--token", required=True)
+    parser.add_argument("--position", type=float, default=0)
+    parser.add_argument("--field-order", choices=("auto", "tff", "bff", "progressive"), default="auto")
+    parser.add_argument("path", type=Path)
+    args = parser.parse_args()
+    with socket.create_connection(("127.0.0.1", args.port), timeout=10) as sock:
+        sock.settimeout(None)
+        send(sock, "hello", token=args.token)
+        try:
+            for kind, payload, metadata in events(args.path, max(0, args.position), args.field_order):
+                send(sock, kind, payload, **metadata)
+        except (BrokenPipeError, ConnectionResetError):
+            return
+        except Exception as exc:
+            send(sock, "error", message=f"{type(exc).__name__}: {exc}")
+
+
+if __name__ == "__main__":
+    main()

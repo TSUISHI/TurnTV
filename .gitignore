@@ -22,3 +22,9 @@ mono_crash.*.json
 /CODEX_SPEC_*.md
 /CODEX_INSTRUCTION_*.md
 /CODEX_REPORT_*.md
+
+# turnTVPlayer decoder and Windows builds
+/player/**/__pycache__/
+/dist/
+/build/
+*.spec

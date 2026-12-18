@@ -6,6 +6,8 @@ TurnTV lets you select any rectangular area of the Windows desktop and display i
 
 It is built with Godot 4.6 using the GL Compatibility renderer. Its two-stage CRT shader pipeline—NTSC signal processing followed by CRT display simulation—was ported from a retro game currently in development and expanded with techniques inspired by ShaderGlass and a real-time NTSC-J RF decoder.
 
+The companion video player **[turnTVPlayer](player/README.md)** adds a fixed 560×420 center-cropped 4:3 raster, timestamped 420-line interlaced fields, audio playback, transport controls, and TurnTV CRT settings and bezel.
+
 ## Usage
 
 1. Start TurnTV. The desktop is dimmed while selection mode is active.

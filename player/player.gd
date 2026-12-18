@@ -1,0 +1,613 @@
+extends "res://main.gd"
+## Video front end. Shares TurnTV's complete NTSC/CRT controls and bezel pipeline.
+
+const PLAYER_SETTINGS := "user://turntvplayer_settings.json"
+const VIDEO_SIZE := Vector2i(560, 420)
+const AUDIO_RATE := 48000.0
+const MAX_VIDEO_QUEUE := 12
+const MAX_AUDIO_QUEUE := 24000
+
+var server := TCPServer.new()
+var peer: StreamPeerTCP
+var decoder_pid := -1
+var decoder_started := 0
+var token := ""
+var authenticated := false
+var wire := PackedByteArray()
+var pending_header: Dictionary = {}
+var video_queue: Array[Dictionary] = []
+var audio_queue: Array[Dictionary] = []
+var queued_audio := 0
+var eof := false
+var paused := true
+var buffering := false
+var has_audio := false
+var audio_finished := false
+var movie_path := ""
+var duration := 0.0
+var position_seconds := 0.0
+var seek_origin := 0.0
+var clock_started := 0.0
+var clock_origin := 0.0
+var last_video_pts := 0.0
+var fps := 30.0
+var field_order := "auto"
+var loop_enabled := false
+var dropped_fields := 0
+var current_field := -1
+var audio_player: AudioStreamPlayer
+var audio_playback: AudioStreamGeneratorPlayback
+var audio_capacity := 0
+var submitted_audio := 0
+var audio_write_time := 0.0
+var toolbar: HBoxContainer
+var transport: HBoxContainer
+var seek_slider: HSlider
+var volume_slider: HSlider
+var play_button: Button
+var status_label: Label
+var time_label: Label
+var dialog: FileDialog
+var error_dialog: AcceptDialog
+var dragging_seek := false
+var volume_value := 0.8
+var muted := false
+
+func _ready() -> void:
+    get_window().title = "turnTVPlayer"
+    get_window().borderless = false
+    get_window().min_size = Vector2i(640, 680)
+    get_window().size = Vector2i(840, 730)
+    get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+    get_window().mode = Window.MODE_WINDOWED
+    mouse_filter = Control.MOUSE_FILTER_IGNORE
+    canvas_size = VIDEO_SIZE
+    capture_rect = Rect2i(Vector2i.ZERO, VIDEO_SIZE)
+    _init_param_values()
+    param_values["always_on_top"] = false
+    _build_pipeline()
+    display_material.shader = load("res://player/player_display.gdshader")
+    _build_param_panel()
+    # The inherited reselect action opens a movie in this application.
+    _rename_reselect(param_panel)
+    _build_player_ui()
+    _load_settings()
+    _apply_all_params()
+    _sync_param_controls()
+    _update_tv_layout()
+    get_window().size_changed.connect(_update_tv_layout)
+    get_window().files_dropped.connect(_files_dropped)
+    get_window().close_requested.connect(_quit_app)
+    for arg in OS.get_cmdline_user_args():
+        if FileAccess.file_exists(arg):
+            call_deferred("open_movie", arg)
+            break
+
+func _build_param_row(vbox: VBoxContainer, definition: Dictionary) -> void:
+    if definition["name"] in ["capture_interval", "canvas_width", "canvas_height", "interlace_enabled", "interlace_bob_px", "interlace_dim"]:
+        return
+    super._build_param_row(vbox, definition)
+
+func _apply_param(param_name: String, value) -> void:
+    if param_name in ["capture_interval", "canvas_width", "canvas_height", "interlace_enabled", "interlace_bob_px", "interlace_dim"]:
+        return
+    super._apply_param(param_name, value)
+
+func _rename_reselect(node: Node) -> void:
+    if node is Button and node.text == "矩形を再選択":
+        node.text = "動画を開く"
+    if node is Label and node.text == "TVパラメータ調節（右クリックで閉じる）":
+        node.text = "映像調整（右クリックで閉じる）"
+    for child in node.get_children():
+        _rename_reselect(child)
+
+func _button(parent: Node, text_value: String, action: Callable) -> Button:
+    var button := Button.new()
+    button.text = text_value
+    button.focus_mode = Control.FOCUS_NONE
+    button.pressed.connect(action)
+    parent.add_child(button)
+    return button
+
+func _build_player_ui() -> void:
+    toolbar = HBoxContainer.new()
+    toolbar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+    toolbar.offset_left = 8
+    toolbar.offset_top = 6
+    toolbar.offset_right = -8
+    add_child(toolbar)
+    _button(toolbar, "開く", enter_select_mode)
+    play_button = _button(toolbar, "▶", toggle_pause)
+    _button(toolbar, "■", stop_movie)
+    _button(toolbar, "−10秒", func(): seek_to(position_seconds - 10.0))
+    _button(toolbar, "+10秒", func(): seek_to(position_seconds + 10.0))
+    _button(toolbar, "映像調整", func(): param_panel.visible = not param_panel.visible)
+    _button(toolbar, "全画面", toggle_fullscreen)
+    var modebar := HBoxContainer.new()
+    modebar.position = Vector2(8, 42)
+    add_child(modebar)
+    var field_select := OptionButton.new()
+    for item in ["フィールド順: 自動", "上先行 (TFF)", "下先行 (BFF)", "プログレッシブ"]:
+        field_select.add_item(item)
+    field_select.item_selected.connect(func(index: int):
+        field_order = ["auto", "tff", "bff", "progressive"][index]
+        if movie_path != "":
+            seek_to(position_seconds)
+    )
+    modebar.add_child(field_select)
+    var loop_check := CheckBox.new()
+    loop_check.text = "リピート"
+    loop_check.toggled.connect(func(on: bool): loop_enabled = on)
+    modebar.add_child(loop_check)
+
+    var bottom := VBoxContainer.new()
+    bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+    bottom.offset_left = 10
+    bottom.offset_right = -10
+    bottom.offset_top = -94
+    bottom.offset_bottom = -6
+    add_child(bottom)
+    seek_slider = HSlider.new()
+    seek_slider.min_value = 0.0
+    seek_slider.max_value = 1.0
+    seek_slider.step = 0.001
+    seek_slider.drag_started.connect(func(): dragging_seek = true)
+    seek_slider.drag_ended.connect(func(changed: bool):
+        dragging_seek = false
+        if changed:
+            seek_to(seek_slider.value)
+    )
+    bottom.add_child(seek_slider)
+    transport = HBoxContainer.new()
+    bottom.add_child(transport)
+    time_label = Label.new()
+    time_label.text = "00:00 / 00:00"
+    transport.add_child(time_label)
+    _button(transport, "消音", func():
+        muted = not muted
+        audio_player.volume_linear = 0.0 if muted else volume_value
+    )
+    volume_slider = HSlider.new()
+    volume_slider.min_value = 0.0
+    volume_slider.max_value = 1.0
+    volume_slider.step = 0.01
+    volume_slider.value = volume_value
+    volume_slider.custom_minimum_size.x = 140
+    volume_slider.value_changed.connect(func(value: float):
+        volume_value = value
+        muted = false
+        audio_player.volume_linear = value
+    )
+    transport.add_child(volume_slider)
+    status_label = Label.new()
+    status_label.text = "動画を開くか、ファイルをドロップしてください。560×420 / 中央4:3"
+    status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+    bottom.add_child(status_label)
+    audio_player = AudioStreamPlayer.new()
+    add_child(audio_player)
+    dialog = FileDialog.new()
+    dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+    dialog.access = FileDialog.ACCESS_FILESYSTEM
+    dialog.use_native_dialog = true
+    dialog.filters = PackedStringArray(["*.mp4,*.mkv,*.avi,*.mov,*.webm,*.mpg,*.mpeg,*.m2ts,*.mts,*.ts,*.vob,*.ogv,*.wmv,*.m4v,*.flv;動画", "*;すべてのファイル"])
+    dialog.file_selected.connect(open_movie)
+    add_child(dialog)
+    error_dialog = AcceptDialog.new()
+    error_dialog.title = "turnTVPlayer"
+    add_child(error_dialog)
+    # Keep the parameter panel above the transport and movie.
+    move_child(param_panel, get_child_count() - 1)
+    param_panel.offset_top = 82
+    param_panel.offset_bottom = -100
+
+func enter_select_mode() -> void:
+    dialog.popup_centered_ratio(0.8)
+
+func _files_dropped(paths: PackedStringArray) -> void:
+    if not paths.is_empty():
+        open_movie(paths[0])
+
+func open_movie(path: String) -> void:
+    movie_path = path
+    get_window().title = "turnTVPlayer — " + path.get_file()
+    duration = 0.0
+    dropped_fields = 0
+    _start_decoder(0.0, false)
+
+func _start_decoder(target: float, remain_paused: bool) -> void:
+    _stop_decoder()
+    seek_origin = target
+    position_seconds = target
+    last_video_pts = target
+    paused = remain_paused
+    buffering = true
+    eof = false
+    has_audio = false
+    audio_finished = false
+    submitted_audio = 0
+    audio_write_time = target
+    current_field = -1
+    display_material.set_shader_parameter("actual_interlaced", false)
+    var port := 0
+    for attempt in range(24):
+        port = randi_range(20000, 60000)
+        if server.listen(port, "127.0.0.1") == OK:
+            break
+    if not server.is_listening():
+        _fail("動画デコーダーとの接続を開始できません。")
+        return
+    token = Crypto.new().generate_random_bytes(24).hex_encode()
+    var args := PackedStringArray(["--port", str(port), "--token", token,
+        "--position", str(target), "--field-order", field_order, movie_path])
+    var base_dir := OS.get_executable_path().get_base_dir()
+    var packaged := base_dir.path_join("turntv_decoder.exe" if OS.get_name() == "Windows" else "turntv_decoder")
+    if FileAccess.file_exists(packaged):
+        decoder_pid = OS.create_process(packaged, args)
+    else:
+        var python := OS.get_environment("TURNTVPLAYER_PYTHON")
+        if python == "":
+            python = "python" if OS.get_name() == "Windows" else "python3"
+        args.insert(0, ProjectSettings.globalize_path("res://player/backend/decoder.py"))
+        decoder_pid = OS.create_process(python, args)
+    decoder_started = Time.get_ticks_msec()
+    if decoder_pid < 0:
+        _fail("デコーダーを起動できません。Python 3.11以降と player/backend/requirements.txt の依存関係をインストールしてください。")
+        return
+    status_label.text = "読み込み中…"
+    _update_play_button()
+
+func _stop_decoder() -> void:
+    if peer != null:
+        peer.disconnect_from_host()
+        peer = null
+    server.stop()
+    if decoder_pid > 0 and OS.is_process_running(decoder_pid):
+        OS.kill(decoder_pid)
+    decoder_pid = -1
+    authenticated = false
+    wire.clear()
+    pending_header.clear()
+    video_queue.clear()
+    audio_queue.clear()
+    queued_audio = 0
+    if audio_player != null:
+        audio_player.stream_paused = false
+        audio_player.stop()
+        audio_player.stream = null
+    audio_playback = null
+
+func stop_movie() -> void:
+    _stop_decoder()
+    buffering = false
+    paused = true
+    position_seconds = 0.0
+    status_label.text = "停止"
+    _update_play_button()
+
+func toggle_pause() -> void:
+    if movie_path == "":
+        enter_select_mode()
+        return
+    if decoder_pid < 0:
+        _start_decoder(position_seconds, false)
+        return
+    if not paused:
+        position_seconds = _clock()
+    paused = not paused
+    if audio_playback != null:
+        audio_player.stream_paused = paused
+    clock_origin = position_seconds
+    clock_started = _now()
+    _update_play_button()
+
+func _update_play_button() -> void:
+    play_button.text = "▶" if paused else "Ⅱ"
+
+func seek_to(target: float) -> void:
+    if movie_path == "":
+        return
+    var upper := maxf(duration - 0.001, 0.0) if duration > 0.0 else maxf(target, 0.0)
+    _start_decoder(clampf(target, 0.0, upper), paused)
+
+func toggle_fullscreen() -> void:
+    get_window().mode = Window.MODE_WINDOWED if get_window().mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+
+func _now() -> float:
+    return Time.get_ticks_usec() / 1000000.0
+
+func _clock() -> float:
+    if paused or buffering:
+        return position_seconds
+    if has_audio and not audio_finished and audio_playback != null:
+        var buffered := audio_capacity - audio_playback.get_frames_available()
+        var consumed := maxi(0, submitted_audio - buffered)
+        return seek_origin + maxf(0.0, consumed / AUDIO_RATE + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency())
+    return clock_origin + _now() - clock_started
+
+func _process(delta: float) -> void:
+    _receive()
+    if buffering:
+        if not video_queue.is_empty() and (not has_audio or queued_audio > 0 or eof):
+            buffering = false
+            clock_origin = seek_origin
+            clock_started = _now()
+            if has_audio:
+                _start_audio()
+            if paused:
+                _show_video(video_queue.pop_front())
+        elif eof and video_queue.is_empty():
+            stop_movie()
+            return
+    if not buffering and not paused and decoder_pid > 0:
+        _pump_audio()
+        position_seconds = _clock()
+        var shown := 0
+        while not video_queue.is_empty() and float(video_queue[0].pts) <= position_seconds + 0.002:
+            var packet: Dictionary = video_queue.pop_front()
+            _show_video(packet)
+            shown += 1
+        if shown > 1 and current_field >= 0:
+            dropped_fields += shown - 1
+        if has_audio and not audio_finished and eof and queued_audio == 0 and audio_playback != null:
+            if audio_capacity - audio_playback.get_frames_available() == 0:
+                clock_origin = position_seconds
+                clock_started = _now()
+                audio_finished = true
+        var end_time := duration if duration > 0 else last_video_pts + 1.0 / fps
+        if eof and video_queue.is_empty() and queued_audio == 0 and position_seconds >= end_time:
+            if loop_enabled:
+                _start_decoder(0.0, false)
+            else:
+                _stop_decoder()
+                paused = true
+                position_seconds = end_time
+                _update_play_button()
+    if not paused and not buffering:
+        frame_count += delta * 60.0
+        signal_material.set_shader_parameter("frame_count", frame_count)
+        display_material.set_shader_parameter("frame_count", frame_count)
+    if not dragging_seek:
+        seek_slider.set_value_no_signal(position_seconds)
+    time_label.text = "%s / %s" % [_time_text(position_seconds), _time_text(duration)]
+
+func _receive() -> void:
+    if eof:
+        return
+    if peer == null:
+        if server.is_connection_available():
+            peer = server.take_connection()
+            peer.set_no_delay(true)
+        elif decoder_pid > 0 and Time.get_ticks_msec() - decoder_started > 15000:
+            _fail("デコーダーから応答がありません。Python と PyAV / NumPy のインストールを確認してください。")
+        return
+    peer.poll()
+    # Backpressure bounds memory and pauses the decoder without dropping fields.
+    if video_queue.size() >= MAX_VIDEO_QUEUE or queued_audio >= MAX_AUDIO_QUEUE:
+        return
+    var available := peer.get_available_bytes() if peer.get_status() == StreamPeerTCP.STATUS_CONNECTED else 0
+    if available > 0:
+        var result := peer.get_data(mini(available, 1048576))
+        if result[0] != OK:
+            _fail("デコーダーとの通信に失敗しました。")
+            return
+        wire.append_array(result[1])
+    for iteration in range(32):
+        if video_queue.size() >= MAX_VIDEO_QUEUE or queued_audio >= MAX_AUDIO_QUEUE:
+            break
+        if pending_header.is_empty():
+            if wire.size() < 4:
+                break
+            var length := int(wire.decode_u32(0))
+            if length <= 0 or length > 4096:
+                _fail("デコーダーのヘッダーが不正です。")
+                return
+            if wire.size() < 4 + length:
+                break
+            var parsed = JSON.parse_string(wire.slice(4, 4 + length).get_string_from_utf8())
+            if not parsed is Dictionary or not parsed.has("bytes"):
+                _fail("デコーダーのメッセージが不正です。")
+                return
+            pending_header = parsed
+            wire = wire.slice(4 + length)
+        var length := int(pending_header.bytes)
+        if length < 0 or length > 1048576:
+            _fail("デコーダーのデータ長が不正です。")
+            return
+        if wire.size() < length:
+            break
+        var payload := wire.slice(0, length)
+        wire = wire.slice(length)
+        var header := pending_header
+        pending_header = {}
+        _message(header, payload)
+        if peer == null:
+            return
+    if peer.get_status() == StreamPeerTCP.STATUS_NONE and not eof and wire.is_empty():
+        _fail("動画デコーダーが予期せず終了しました。")
+
+func _message(header: Dictionary, data: PackedByteArray) -> void:
+    if not authenticated:
+        if header.get("type") != "hello" or header.get("token") != token:
+            _fail("動画デコーダーの接続認証に失敗しました。")
+            return
+        authenticated = true
+        return
+    match header.get("type", ""):
+        "info":
+            duration = float(header.duration)
+            fps = float(header.fps)
+            has_audio = bool(header.audio)
+            seek_slider.max_value = maxf(1.0, duration)
+        "video":
+            if int(header.width) != VIDEO_SIZE.x or int(header.height) not in [210, 420] or data.size() != int(header.width) * int(header.height) * 3:
+                _fail("デコーダーの映像サイズが不正です。")
+                return
+            header["data"] = data
+            video_queue.append(header)
+        "audio":
+            if int(header.samples) * 8 != data.size():
+                _fail("デコーダーの音声サイズが不正です。")
+                return
+            header["pcm"] = data.to_float32_array()
+            header["offset"] = 0
+            queued_audio += int(header.samples)
+            audio_queue.append(header)
+        "eof":
+            eof = true
+        "error":
+            _fail(str(header.message))
+
+func _show_video(packet: Dictionary) -> void:
+    var image := Image.create_from_data(VIDEO_SIZE.x, int(packet.height), false, Image.FORMAT_RGB8, packet.data)
+    if capture_texture == null or capture_texture.get_height() != image.get_height():
+        capture_texture = ImageTexture.create_from_image(image)
+        capture_view.texture = capture_texture
+    else:
+        capture_texture.update(image)
+    current_field = int(packet.parity)
+    last_video_pts = float(packet.pts)
+    display_material.set_shader_parameter("actual_interlaced", current_field >= 0)
+    display_material.set_shader_parameter("field_parity", maxi(0, current_field))
+    var mode_text := "420i / %.2f fields/s" % (fps * 2.0) if current_field >= 0 else "420p / %.2f fps" % fps
+    status_label.text = "%s — %s / 中央4:3" % [movie_path.get_file(), mode_text]
+    var refresh := DisplayServer.screen_get_refresh_rate(get_window().current_screen)
+    if current_field >= 0 and refresh > 0 and refresh + 0.1 < fps * 2.0:
+        status_label.text += " / ディスプレイのリフレッシュレートが不足"
+    if dropped_fields > 0:
+        status_label.text += " / 表示遅延による省略: %dフィールド" % dropped_fields
+
+func _start_audio() -> void:
+    var generator := AudioStreamGenerator.new()
+    generator.mix_rate = AUDIO_RATE
+    generator.buffer_length = 0.5
+    audio_player.stream = generator
+    audio_player.volume_linear = 0.0 if muted else volume_value
+    audio_player.play()
+    audio_playback = audio_player.get_stream_playback()
+    audio_capacity = audio_playback.get_frames_available()
+    audio_player.stream_paused = paused
+    _pump_audio()
+
+func _pump_audio() -> void:
+    if audio_playback == null:
+        return
+    for iteration in range(32):
+        var count := mini(1024, mini(audio_playback.get_frames_available(), 5760 - (audio_capacity - audio_playback.get_frames_available())))
+        if count <= 0 or audio_queue.is_empty():
+            break
+        var chunk: Dictionary = audio_queue[0]
+        var offset := int(chunk.offset)
+        var chunk_time := float(chunk.pts) + offset / AUDIO_RATE
+        var gap := int(round((chunk_time - audio_write_time) * AUDIO_RATE))
+        var samples := PackedVector2Array()
+        if gap > 0:
+            count = mini(count, gap)
+            samples.resize(count) # Preserve initial audio offsets and timestamp gaps.
+        else:
+            if gap < 0:
+                var skip := mini(-gap, int(chunk.samples) - offset)
+                offset += skip
+                queued_audio -= skip
+            count = mini(count, int(chunk.samples) - offset)
+            samples.resize(count)
+            var pcm: PackedFloat32Array = chunk.pcm
+            for index in range(count):
+                samples[index] = Vector2(pcm[(offset + index) * 2], pcm[(offset + index) * 2 + 1])
+            offset += count
+            queued_audio -= count
+            chunk.offset = offset
+            if offset >= int(chunk.samples):
+                audio_queue.pop_front()
+        if count > 0:
+            audio_playback.push_buffer(samples)
+            submitted_audio += count
+            audio_write_time += count / AUDIO_RATE
+
+func _time_text(value: float) -> String:
+    var seconds := maxi(0, int(value))
+    return "%02d:%02d:%02d" % [seconds / 3600, (seconds / 60) % 60, seconds % 60] if seconds >= 3600 else "%02d:%02d" % [seconds / 60, seconds % 60]
+
+func _update_tv_layout() -> void:
+    if tv_display == null or bezel_rect == null:
+        return
+    var win_size := Vector2(get_window().size)
+    var view_area := Rect2(Vector2(0, 82), Vector2(win_size.x, maxf(1.0, win_size.y - 182)))
+    var margin := clampf(minf(view_area.size.x, view_area.size.y) * 0.06, 8.0, 160.0) if bool(param_values.get("bezel_enabled", false)) else 0.0
+    var available := (view_area.size - Vector2.ONE * (margin + 4.0) * 2.0).max(Vector2.ONE)
+    var scale_factor := minf(available.x / VIDEO_SIZE.x, available.y / VIDEO_SIZE.y)
+    tv_display.size = Vector2(VIDEO_SIZE) * scale_factor
+    tv_display.position = view_area.position + (view_area.size - tv_display.size) * 0.5
+    capture_view.size = Vector2(VIDEO_SIZE)
+    capture_view.position = Vector2.ZERO
+    capture_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    bezel_rect.size = win_size
+    display_material.set_shader_parameter("output_size", tv_display.size)
+    bezel_material.set_shader_parameter("window_size", win_size)
+    bezel_material.set_shader_parameter("screen_rect", Vector4(tv_display.position.x / win_size.x, tv_display.position.y / win_size.y, tv_display.size.x / win_size.x, tv_display.size.y / win_size.y))
+    bezel_material.set_shader_parameter("carbon_distance_px", maxf(0, margin - 4.0))
+
+func _draw() -> void:
+    draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
+
+func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+        param_panel.visible = not param_panel.visible
+    if not event is InputEventKey or not event.pressed or event.echo:
+        return
+    match event.keycode:
+        KEY_SPACE: toggle_pause()
+        KEY_LEFT: seek_to(position_seconds - 5.0)
+        KEY_RIGHT: seek_to(position_seconds + 5.0)
+        KEY_F11: toggle_fullscreen()
+        KEY_ESCAPE:
+            if get_window().mode == Window.MODE_FULLSCREEN:
+                toggle_fullscreen()
+            else:
+                param_panel.hide()
+        KEY_O:
+            if event.ctrl_pressed:
+                enter_select_mode()
+        KEY_M:
+            muted = not muted
+            audio_player.volume_linear = 0.0 if muted else volume_value
+
+func _fail(message: String) -> void:
+    _stop_decoder()
+    buffering = false
+    paused = true
+    _update_play_button()
+    status_label.text = "再生できません: " + message
+    error_dialog.dialog_text = message
+    error_dialog.popup_centered(Vector2i(600, 160))
+    push_error(message)
+
+func _save_settings() -> void:
+    var file := FileAccess.open(PLAYER_SETTINGS, FileAccess.WRITE)
+    if file:
+        file.store_string(JSON.stringify({"version": 1, "params": param_values, "volume": volume_value, "window_size": [get_window().size.x, get_window().size.y]}, "  "))
+
+func _load_settings() -> void:
+    if not FileAccess.file_exists(PLAYER_SETTINGS):
+        return
+    var parsed = JSON.parse_string(FileAccess.get_file_as_string(PLAYER_SETTINGS))
+    if not parsed is Dictionary:
+        return
+    var values = parsed.get("params", {})
+    if values is Dictionary:
+        for definition in PARAM_DEFS:
+            var name_value: String = definition.get("name", "")
+            if values.has(name_value):
+                param_values[name_value] = values[name_value]
+    volume_value = clampf(float(parsed.get("volume", 0.8)), 0, 1)
+    volume_slider.set_value_no_signal(volume_value)
+    var window_size = parsed.get("window_size", [])
+    if window_size is Array and window_size.size() == 2:
+        get_window().size = Vector2i(maxi(640, int(window_size[0])), maxi(680, int(window_size[1])))
+
+func _quit_app() -> void:
+    _save_settings()
+    _stop_decoder()
+    get_tree().quit()
+
+func _exit_tree() -> void:
+    _stop_decoder()

@@ -1,0 +1,88 @@
+"""Build the Windows player plus its bundled decoder; does not change TurnTV."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+def run(*args):
+    subprocess.run([str(a) for a in args], check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--godot', default=os.environ.get('GODOT', 'godot'))
+    parser.add_argument('--output', type=Path, default=Path('dist/turnTVPlayer'))
+    args = parser.parse_args()
+    if sys.platform != 'win32':
+        parser.error('Windows上で実行してください（デコーダーもWindows用にビルドします）。')
+    repo = Path(__file__).resolve().parents[2]
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='turntvplayer-build-') as temporary:
+        work = Path(temporary)
+        run(sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--onefile',
+            '--name', 'turntv_decoder', '--collect-all', 'av', '--collect-all', 'numpy',
+            '--distpath', output, '--workpath', work / 'decoder-build',
+            '--specpath', work, repo / 'player/backend/decoder.py')
+        project = work / 'project'
+        project.mkdir()
+        for name in ['main.gd', 'main.gd.uid', 'main.tscn', 'crt_signal.gdshader',
+                     'crt_signal.gdshader.uid', 'crt_display.gdshader', 'bezel.gdshader',
+                     'icon.svg']:
+            shutil.copy2(repo / name, project / name)
+        shutil.copytree(repo / 'assets', project / 'assets')
+        shutil.copytree(repo / 'player', project / 'player',
+                        ignore=shutil.ignore_patterns('__pycache__', 'tests', 'tools', 'backend'))
+        config = (repo / 'project.godot').read_text(encoding='utf-8')
+        config = config.replace('config/name="turnTV"', 'config/name="turnTVPlayer"')
+        config = config.replace('config/version="1.0.1"', 'config/version="0.1.0"')
+        config = config.replace('run/main_scene="res://main.tscn"',
+                                'run/main_scene="res://player/player.tscn"')
+        (project / 'project.godot').write_text(config, encoding='utf-8')
+        (project / 'export_presets.cfg').write_text('''[preset.0]
+name="turnTVPlayer"
+platform="Windows Desktop"
+runnable=true
+export_filter="all_resources"
+include_filter=""
+exclude_filter=""
+script_export_mode=2
+[preset.0.options]
+binary_format/embed_pck=true
+binary_format/architecture="x86_64"
+texture_format/s3tc_bptc=true
+texture_format/etc2_astc=false
+application/product_name="turnTVPlayer"
+application/file_description="420-line 4:3 CRT video player"
+application/file_version="0.1.0.0"
+application/product_version="0.1.0.0"
+''', encoding='utf-8')
+        run(args.godot, '--headless', '--editor', '--path', project, '--quit')
+        run(args.godot, '--headless', '--path', project, '--export-release',
+            'turnTVPlayer', output / 'turnTVPlayer.exe')
+    shutil.copy2(repo / 'player/README.md', output / 'README.md')
+    shutil.copy2(repo / 'LICENCE', output / 'TurnTV-LICENCE.txt')
+    shutil.copy2(repo / 'player/THIRD_PARTY.md', output / 'THIRD_PARTY.md')
+    # Keep decoder dependency notices that wheels ship, alongside the binary.
+    import importlib.metadata
+    notices = output / 'dependency-licenses'
+    for package in ['av', 'numpy', 'pyinstaller']:
+        dist = importlib.metadata.distribution(package)
+        for entry in dist.files or []:
+            if any(part.lower() in ('licenses', 'license', 'copying') or
+                   part.lower().startswith(('license.', 'copying.')) for part in entry.parts):
+                source = Path(dist.locate_file(entry))
+                if source.is_file():
+                    destination = notices / package / Path(*entry.parts)
+                    destination.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(source, destination)
+    print(f'Built {output / "turnTVPlayer.exe"}')
+    print('turntv_decoder.exe と同じフォルダーのまま配布してください。')
+
+
+if __name__ == '__main__':
+    main()

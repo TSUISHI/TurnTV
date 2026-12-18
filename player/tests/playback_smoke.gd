@@ -1,0 +1,53 @@
+extends SceneTree
+
+var failures := 0
+
+func _initialize() -> void:
+    call_deferred("run")
+
+func check(condition: bool, message: String) -> void:
+    if not condition:
+        push_error("FAIL: " + message)
+        failures += 1
+
+func run() -> void:
+    var player = load("res://player/player.tscn").instantiate()
+    root.add_child(player)
+    var timeout := Time.get_ticks_msec() + 12000
+    while player.current_field < 0 and Time.get_ticks_msec() < timeout:
+        await create_timer(0.03).timeout
+    check(player.current_field >= 0, "interlaced movie opened")
+    check(player.canvas_size == Vector2i(560, 420), "fixed 560x420 raster")
+    check(player.capture_texture.get_height() == 210, "actual half-height field data")
+    check(not player.error_dialog.visible, "decoder startup succeeded")
+    await create_timer(0.3).timeout
+    check(player.position_seconds > 0.1, "audio master clock advanced")
+    player.toggle_pause()
+    var frozen: float = player.position_seconds
+    var parity: int = player.current_field
+    await create_timer(0.2).timeout
+    check(abs(player.position_seconds - frozen) < 0.001, "pause freezes media clock")
+    check(player.current_field == parity, "pause freezes actual field")
+    player.seek_to(0.8)
+    timeout = Time.get_ticks_msec() + 10000
+    while player.buffering and Time.get_ticks_msec() < timeout:
+        await create_timer(0.03).timeout
+    check(player.paused, "seek preserves pause")
+    check(player.last_video_pts >= 0.8 and player.last_video_pts < 0.85, "accurate field seek")
+    player._apply_param("bezel_enabled", true)
+    check(player.bezel_rect.visible, "inherited reflective bezel")
+    player._apply_preset(player.PRESET_CRT_STUDIO)
+    check(player.param_values.bezel_enabled, "preset preserves bezel")
+    player.toggle_pause()
+    timeout = Time.get_ticks_msec() + 10000
+    while player.decoder_pid > 0 and Time.get_ticks_msec() < timeout:
+        await create_timer(0.03).timeout
+    if player.decoder_pid > 0:
+        print("EOF diagnostics: ", player.eof, " pos=", player.position_seconds, " duration=", player.duration, " vq=", player.video_queue.size(), " aq=", player.queued_audio, " submitted=", player.submitted_audio, " capacity=", player.audio_capacity, " available=", player.audio_playback.get_frames_available() if player.audio_playback else -1)
+    check(player.decoder_pid < 0 and player.paused, "clean end of playback")
+    check(not player.error_dialog.visible, "no decoder errors")
+    if failures == 0:
+        print("PASS: 420i playback, audio clock, pause, timestamp seek, bezel, preset, EOF")
+    player.queue_free()
+    await process_frame
+    quit(1 if failures > 0 else 0)
