@@ -82,6 +82,7 @@ const PARAM_DEFS: Array = [
     {"name": "halation_radius_px", "label": "ハレーション半径[px]", "min": 0.5, "max": 8.0, "step": 0.001, "def": 1.5, "target": TARGET_DISPLAY},
     {"name": "halation_threshold", "label": "ハレーション閾値", "min": 0.0, "max": 1.0, "step": 0.001, "def": 0.65, "target": TARGET_DISPLAY},
     {"section": "アプリ設定"},
+    {"name": "bezel_enabled", "label": "ベゼル表示（映り込み）", "def": false, "target": TARGET_APP, "type": "bool"},
     {"name": "always_on_top", "label": "常に最前面", "def": true, "target": TARGET_APP, "type": "bool"},
     {"name": "capture_interval", "label": "キャプチャ間隔[フレーム]", "min": 1, "max": 30, "step": 1, "def": 3, "target": TARGET_APP, "type": "int"},
     {"name": "canvas_width", "label": "NTSCキャンバス幅", "min": 160, "max": 720, "step": 2, "def": 320, "target": TARGET_APP, "type": "int"},
@@ -157,6 +158,8 @@ var signal_rect: ColorRect = null           # Stage1シェーダーを持つ矩�
 var signal_material: ShaderMaterial = null  # Stage1マテリアルです。
 var tv_display: ColorRect = null            # Stage2シェーダーを持つ最終表示矩形です。
 var display_material: ShaderMaterial = null # Stage2マテリアルです。
+var bezel_rect: ColorRect = null
+var bezel_material: ShaderMaterial = null
 var close_button: Button = null             # 右上の✕終了ボタンです。
 var param_panel: PanelContainer = null      # パラメータ調節パネルです。
 var param_controls: Dictionary = {}         # パラメータ名→UIコントロールです。
@@ -251,7 +254,10 @@ func _apply_param(param_name: String, value) -> void:
     elif target == TARGET_DISPLAY:
         display_material.set_shader_parameter(param_name, value)
     else:
-        if param_name == "capture_interval":
+        if param_name == "bezel_enabled":
+            bezel_rect.visible = bool(value) and mode == Mode.TV
+            _update_tv_layout()
+        elif param_name == "capture_interval":
             capture_interval = int(value)
         elif param_name == "always_on_top":
             get_window().always_on_top = bool(value)
@@ -359,6 +365,17 @@ func _build_pipeline() -> void:
     display_material.set_shader_parameter("source_texture", signal_viewport.get_texture())
     display_material.set_shader_parameter("source_size", Vector2(canvas_size))
     display_material.set_shader_parameter("output_size", Vector2(640, 480))
+
+    # Stage2の描画後に画面コピーを読み、CRT処理済み映像を外周へ反射します。
+    # 製作中の自作ゲームのベゼル反射シェーダーを移植。
+    bezel_rect = ColorRect.new()
+    bezel_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    bezel_rect.visible = false
+    bezel_material = ShaderMaterial.new()
+    bezel_material.shader = load("res://bezel.gdshader")
+    bezel_material.set_shader_parameter("bezel_texture", load("res://assets/bezel.png"))
+    bezel_rect.material = bezel_material
+    add_child(bezel_rect)
 
 
 # ═══ UI構築 ═══════════════════════════════════════════════════════════════════
@@ -513,6 +530,7 @@ func enter_select_mode() -> void:
     param_panel.visible = false
     close_button.visible = false
     tv_display.visible = false
+    bezel_rect.visible = false
     capture_screen = _screen_under_mouse()
     # 最小化して自ウィンドウをスクリーンショットから外します。
     win.mode = Window.MODE_MINIMIZED
@@ -559,6 +577,7 @@ func enter_tv_mode(from_selection: bool) -> void:
     # 選択用の静止画は解放します（巨大テクスチャの保持と描き残りの防止）。
     frozen_texture = null
     tv_display.visible = true
+    bezel_rect.visible = bool(param_values.get("bezel_enabled", false))
     close_button.visible = true
     capture_frame_accum = capture_interval  # 次フレームで即キャプチャさせます。
     if from_selection:
@@ -680,13 +699,25 @@ func _update_tv_layout() -> void:
     capture_view.size = disp
     capture_view.position = (Vector2(canvas_size) - disp) * 0.5
     # 矩形部分がウィンドウの RECT_WINDOW_RATIO を占める拡大率にズームを乗算します。
-    var k: float = RECT_WINDOW_RATIO * minf(win_size.x / disp.x, win_size.y / disp.y) * zoom
+    var k: float = RECT_WINDOW_RATIO * minf(win_size.x / disp.x, win_size.y / disp.y)
+    var bezel_margin: float = clampf(minf(win_size.x, win_size.y) * 0.06, 8.0, 160.0)
+    if bool(param_values.get("bezel_enabled", false)):
+        # キャンバス全体とベゼルを収めます。ズーム操作では従来どおり拡大できます。
+        var available: Vector2 = win_size - Vector2.ONE * (bezel_margin + 5.0) * 2.0
+        k = minf(k, minf(available.x / canvas_size.x, available.y / canvas_size.y))
+    k *= zoom
     # 矩形移動ドラッグ用: ウィンドウ上の1pxがキャプチャ元の何pxに当たるかを覚えておきます。
     window_to_capture_scale = 1.0 / maxf(fit * k, 0.0001)
     var tv_size: Vector2 = Vector2(canvas_size) * k
     tv_display.size = tv_size
     tv_display.position = (win_size - tv_size) * 0.5
     display_material.set_shader_parameter("output_size", tv_size)
+    bezel_rect.size = win_size
+    bezel_material.set_shader_parameter("window_size", win_size)
+    bezel_material.set_shader_parameter("screen_rect", Vector4(
+        tv_display.position.x / win_size.x, tv_display.position.y / win_size.y,
+        tv_size.x / win_size.x, tv_size.y / win_size.y))
+    bezel_material.set_shader_parameter("carbon_distance_px", bezel_margin - 4.0)
 
 
 func _on_window_size_changed() -> void:

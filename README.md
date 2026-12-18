@@ -25,6 +25,8 @@ It is built with Godot 4.6 using the GL Compatibility renderer. Its two-stage CR
 
 The parameter panel exposes more than 50 controls, including color bleeding, false color, RF sync instability, tuning error, snow, scanlines, phosphor masks, RGB convergence, and halation. Three presets—`CRT Studio`, `Famicom RF`, and `Lightweight`—can also be applied instantly.
 
+Enable or disable the reflective bezel under **App settings → ベゼル表示（映り込み）** in the right-click menu (off by default). It is saved on exit and preserved when changing video presets. The bezel image and reflection shader were ported from the author's game in development: the rendered CRT image is mirrored along each edge with a 25-tap Gaussian blur, a luminance threshold and outward fading. Corners and the outer rim do not reflect the image.
+
 ## CRT/RF upgrade
 
 - [ShaderGlass](https://github.com/mausimus/ShaderGlass) inspired the preset workflow, horizontal sharpness, RGB convergence error, and highlight halation.
