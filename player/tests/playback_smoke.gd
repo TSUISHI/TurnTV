@@ -10,6 +10,15 @@ func check(condition: bool, message: String) -> void:
         push_error("FAIL: " + message)
         failures += 1
 
+func click_at(point: Vector2, double_click := false) -> void:
+    for down in [true, false]:
+        var event := InputEventMouseButton.new()
+        event.position = point
+        event.button_index = MOUSE_BUTTON_LEFT
+        event.pressed = down
+        event.double_click = double_click and down
+        root.push_input(event, true)
+
 func run() -> void:
     var player = load("res://player/player.tscn").instantiate()
     root.add_child(player)
@@ -31,7 +40,9 @@ func run() -> void:
     check(not player.error_dialog.visible, "decoder startup succeeded")
     await create_timer(0.3).timeout
     check(player.position_seconds > 0.1, "audio master clock advanced")
-    player.toggle_pause()
+    click_at(player.tv_display.get_global_rect().get_center())
+    await create_timer(0.5).timeout
+    check(player.paused, "single click pauses")
     var frozen: float = player.position_seconds
     var parity: int = player.current_field
     await create_timer(0.2).timeout
@@ -51,15 +62,22 @@ func run() -> void:
         check(player.paused and abs(player.position_seconds - 0.8) < 0.001, "option preserves pause and time")
         check(player.capture_texture.get_height() == (420 if enabled else 210), "deinterlace output height")
         check(player.display_material.get_shader_parameter("actual_interlaced") != enabled, "field mask")
-    player.screen_check.button_pressed = true
+    click_at(player.tv_display.get_global_rect().get_center())
+    await create_timer(0.1).timeout
+    click_at(player.tv_display.get_global_rect().get_center(), true)
+    await create_timer(0.5).timeout
+    check(player.paused, "double click preserves pause")
     check(not player.toolbar.visible and not player.modebar.visible and not player.bottom.visible, "hide controls")
-    player.toggle_fullscreen()
+    click_at(player.tv_display.get_global_rect().get_center())
+    click_at(player.tv_display.get_global_rect().get_center(), true)
     check(player.toolbar.visible and player.modebar.visible and player.bottom.visible, "restore controls")
     player._apply_param("bezel_enabled", true)
     check(player.bezel_rect.visible, "inherited reflective bezel")
     player._apply_preset(player.PRESET_CRT_STUDIO)
     check(player.param_values.bezel_enabled, "preset preserves bezel")
-    player.toggle_pause()
+    click_at(player.tv_display.get_global_rect().get_center())
+    await create_timer(0.5).timeout
+    check(not player.paused, "single click resumes")
     timeout = Time.get_ticks_msec() + 10000
     while player.decoder_pid > 0 and Time.get_ticks_msec() < timeout:
         await create_timer(0.03).timeout
@@ -67,7 +85,9 @@ func run() -> void:
         print("EOF diagnostics: ", player.eof, " pos=", player.position_seconds, " duration=", player.duration, " vq=", player.video_queue.size(), " aq=", player.queued_audio, " submitted=", player.submitted_audio, " capacity=", player.audio_capacity, " available=", player.audio_playback.get_frames_available() if player.audio_playback else -1)
     check(player.decoder_pid < 0 and player.paused, "clean end of playback")
     check(not player.error_dialog.visible, "no decoder errors")
-    player.toggle_pause()
+    click_at(player.tv_display.get_global_rect().get_center())
+    await create_timer(0.5).timeout
+    check(not player.paused, "single click resumes")
     timeout = Time.get_ticks_msec() + 10000
     while player.buffering and Time.get_ticks_msec() < timeout:
         await create_timer(0.03).timeout

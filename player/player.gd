@@ -45,6 +45,7 @@ var submitted_audio := 0
 var audio_write_time := 0.0
 var user_preset_button: Button
 var save_preset_button: Button
+var click_timer := Timer.new()
 var screen_check := CheckBox.new()
 var deinterlace_check := CheckBox.new()
 var previous_window_mode := Window.MODE_WINDOWED
@@ -104,6 +105,11 @@ func _ready() -> void:
     # The inherited reselect action opens a movie in this application.
     _rename_reselect(param_panel)
     _build_player_ui()
+    # Wait for the second press before changing the playback clock.
+    click_timer.one_shot = true
+    click_timer.wait_time = 0.4
+    click_timer.timeout.connect(toggle_pause)
+    add_child(click_timer)
     _load_settings()
     _remember_window()
     _apply_all_params()
@@ -357,6 +363,7 @@ func _start_decoder(target: float, remain_paused: bool) -> void:
     _update_play_button()
 
 func _stop_decoder() -> void:
+    click_timer.stop()
     if receiver != null:
         receiver.stop()
     if peer != null:
@@ -387,6 +394,7 @@ func stop_movie() -> void:
     _update_play_button()
 
 func toggle_pause() -> void:
+    click_timer.stop()
     if movie_path == "":
         enter_select_mode()
         return
@@ -412,6 +420,7 @@ func seek_to(target: float) -> void:
     _start_decoder(clampf(target, 0.0, upper), paused)
 
 func _set_screen_only(enabled: bool) -> void:
+    click_timer.stop()
     var win := get_window()
     if enabled:
         previous_window_mode = win.mode
@@ -424,6 +433,7 @@ func _set_screen_only(enabled: bool) -> void:
     _update_tv_layout()
 
 func toggle_fullscreen() -> void:
+    click_timer.stop()
     if screen_check.button_pressed:
         screen_check.button_pressed = false
         return
@@ -691,6 +701,18 @@ func _draw() -> void:
     draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
 
 func _unhandled_input(event: InputEvent) -> void:
+    if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+        if not tv_display.get_global_rect().has_point(event.position):
+            return
+        get_viewport().set_input_as_handled()
+        if event.double_click:
+            if screen_check.button_pressed or get_window().mode == Window.MODE_FULLSCREEN:
+                toggle_fullscreen()
+            else:
+                screen_check.button_pressed = true
+        elif movie_path != "":
+            click_timer.start()
+        return
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
         param_panel.visible = not param_panel.visible
     if not event is InputEventKey or not event.pressed or event.echo:
