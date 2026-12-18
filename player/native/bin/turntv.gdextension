@@ -1,0 +1,6 @@
+[configuration]
+entry_symbol = "turntv_init"
+compatibility_minimum = "4.6"
+
+[libraries]
+windows.x86_64 = "res://player/native/bin/turntv.dll"
