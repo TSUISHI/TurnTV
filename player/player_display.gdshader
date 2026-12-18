@@ -3,11 +3,12 @@
 // 設計書: CRT_SHADER_DESIGN_20260711.md §4（Stage2設計）・§7（プリセット）
 // 入力: Stage1のSubViewport出力（NTSC信号経路を通った低解像度画像）
 // 出力: 最終表示解像度でのCRT表示。走査線、輝度依存ビーム幅、マスク3方式、画面カーブ、
-//       角丸、外周減光、ベゼル暗部、480i風フィールド表示をまとめて処理します。
+//       角丸、外周減光、ベゼル暗部、420iの残光表示をまとめて処理します。
 shader_type canvas_item;
 // Actual decoder field, clocked by media PTS, independent of render frame_count.
 uniform bool actual_interlaced = false;
 uniform int field_parity = 0;
+uniform bool has_previous_field = false;
 
 // ─── 入力uniform（設計書§4.8） ───────────────────────────────────────────────
 // Stage1出力。Stage1 SubViewport の get_texture() をGDScript側から接続します。
@@ -50,12 +51,8 @@ uniform float corner_radius : hint_range(0.0, 0.15) = 0.035;
 uniform float vignette_strength : hint_range(0.0, 1.0) = 0.18;
 // ベゼル暗部。表示領域外や角丸外側を黒へ寄せる量です。
 uniform float bezel_strength : hint_range(0.0, 1.0) = 0.35;
-// 480i風表示のON/OFF。プリセット既定はすべてfalseです。
-uniform bool interlace_enabled = false;
-// 480i風で非該当フィールドをどれだけ暗くするか。
-uniform float interlace_dim : hint_range(0.0, 1.0) = 0.77;
-// 480i風フィールドの上下揺れ量[ソースpx]。
-uniform float interlace_bob_px : hint_range(0.0, 1.0) = 0.4;
+// 前フィールドの走査線に残す明るさ。
+uniform float interlace_dim : hint_range(0.0, 1.0) = 0.72;
 // 低解像度ソースの左右1texelを使う水平アンシャープ量です。
 uniform float horizontal_sharpness : hint_range(0.0, 1.5) = 0.15;
 // RとBを逆方向へずらす水平コンバージェンス誤差[最終表示px]です。
@@ -182,13 +179,6 @@ void fragment() {
     float inside = step(0.0, source_uv.x) * step(source_uv.x, 1.0) * step(0.0, source_uv.y) * step(source_uv.y, 1.0);
     vec2 sample_uv = clamp(source_uv, vec2(0.0), vec2(1.0));
 
-    // 480i風表示ではフィールドに応じてサンプル位置を半ピクセル上下へ揺らします。
-    float field = mod(frame_count, 2.0);
-    if (interlace_enabled) {
-        sample_uv.y += (field - 0.5) * interlace_bob_px / max(source_size.y, 1.0);
-        sample_uv = clamp(sample_uv, vec2(0.0), vec2(1.0));
-    }
-
     // ── 低解像度ソースサンプリング ────────────────────────────────────────────
     // コンバージェンス誤差は出力ピクセル基準でR/Bを逆方向へずらします。
     vec3 source_rgb = texture(source_texture, sample_uv).rgb;
@@ -230,13 +220,6 @@ void fragment() {
     float scan_gain = mix(1.0 - scanline_strength, 1.0, scan);
     linear_rgb *= scan_gain;
 
-    // 480i風では、現在フィールドと一致しないソースラインを暗くします。
-    if (interlace_enabled) {
-        float src_line = floor(sample_uv.y * source_size.y);
-        float field_match = 1.0 - abs(mod(src_line, 2.0) - field);
-        linear_rgb *= mix(interlace_dim, 1.0, field_match);
-    }
-
     // ── 蛍光体マスク: 最終出力ピクセル基準のscreen_pxで計算します ───────────────
     vec2 screen_px = UV * output_size;
     linear_rgb *= crt_mask(screen_px);
@@ -256,12 +239,14 @@ void fragment() {
     crt_rgb = mix(bezel_rgb, crt_rgb, mix(screen_alpha, 1.0, 1.0 - bezel_strength));
 
     // display_amount=0ではStage1出力をそのまま見せ、1ではStage2効果を全量適用します。
-    vec3 output_rgb = mix(plain_rgb, crt_rgb, clamp(display_amount, 0.0, 1.0));
+    // Apply persistence after the CRT effects. The bypass and curved image
+    // sample different source rows, so each needs its own parity mask.
     if (actual_interlaced) {
-        // Only 210 of the 420 raster lines emit in each field. Never weave/bob
-        // the two temporal samples. This remains active with CRT amount = 0.
-        float raster_line = floor(clamp(source_uv.y, 0.0, 0.999999) * source_size.y);
-        output_rgb *= 1.0 - abs(mod(raster_line, 2.0) - float(field_parity));
+        float previous_gain = has_previous_field ? interlace_dim : 0.0;
+        float plain_line = floor(UV.y * source_size.y);
+        float crt_line = floor(sample_uv.y * source_size.y);
+        plain_rgb *= mod(plain_line, 2.0) == float(field_parity) ? 1.0 : previous_gain;
+        crt_rgb *= mod(crt_line, 2.0) == float(field_parity) ? 1.0 : previous_gain;
     }
-    COLOR = vec4(output_rgb, 1.0);
+    COLOR = vec4(mix(plain_rgb, crt_rgb, clamp(display_amount, 0.0, 1.0)), 1.0);
 }

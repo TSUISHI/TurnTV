@@ -38,6 +38,8 @@ var field_order := "auto"
 var loop_enabled := false
 var dropped_fields := 0
 var current_field := -1
+var field_textures: Array[ImageTexture] = [null, null]
+var field_material := ShaderMaterial.new()
 var audio_player: AudioStreamPlayer
 var audio_playback: AudioStreamGeneratorPlayback
 var audio_capacity := 0
@@ -98,6 +100,7 @@ func _ready() -> void:
     _init_param_values()
     param_values["always_on_top"] = false
     _build_pipeline()
+    field_material.shader = load("res://player/field_lines.gdshader")
     bezel_material.set_shader_parameter("reflection_min_luma", 0.035)
     bezel_material.set_shader_parameter("reflection_outer_darkening", 0.5)
     display_material.shader = load("res://player/player_display.gdshader")
@@ -179,6 +182,9 @@ func _build_extra_options(vbox: VBoxContainer) -> void:
             seek_to(position_seconds)
     )
     vbox.add_child(deinterlace_check)
+    super._build_param_row(vbox, {"name": "interlace_dim", "label": "前フィールドの明るさ",
+        "min": 0.0, "max": 1.0, "step": 0.01})
+    param_controls.interlace_dim.tooltip_text = "0で消灯、1で現在のフィールドと同じ明るさ。420i表示時のみ有効です。"
 
 func _build_param_row(vbox: VBoxContainer, definition: Dictionary) -> void:
     if definition["name"] in ["capture_interval", "canvas_width", "canvas_height", "interlace_enabled", "interlace_bob_px", "interlace_dim"]:
@@ -189,7 +195,7 @@ func _build_param_row(vbox: VBoxContainer, definition: Dictionary) -> void:
             "min": 0.0, "max": 1.0, "step": 0.01})
 
 func _apply_param(param_name: String, value) -> void:
-    if param_name in ["capture_interval", "canvas_width", "canvas_height", "interlace_enabled", "interlace_bob_px", "interlace_dim"]:
+    if param_name in ["capture_interval", "canvas_width", "canvas_height", "interlace_enabled", "interlace_bob_px"]:
         return
     if param_name == "reflection_amount":
         param_values.reflection_amount = clampf(float(value), 0.0, 1.0)
@@ -331,6 +337,8 @@ func _start_decoder(target: float, remain_paused: bool) -> void:
     submitted_audio = 0
     audio_write_time = target
     current_field = -1
+    capture_view.material = null
+    display_material.set_shader_parameter("has_previous_field", false)
     display_material.set_shader_parameter("actual_interlaced", false)
     var port := 0
     for attempt in range(24):
@@ -470,14 +478,16 @@ func _process(delta: float) -> void:
     if not buffering and not paused and decoder_pid > 0:
         _pump_audio()
         position_seconds = _clock()
-        # Only the last due image can reach this display refresh.
+        # Keep the immediate predecessor even when several fields came due.
+        var preceding: Dictionary = {}
         var due: Dictionary = {}
         while not video_queue.is_empty() and float(video_queue[0].pts) <= position_seconds + 0.002:
             if not due.is_empty() and int(due.parity) >= 0:
                 dropped_fields += 1
+            preceding = due
             due = video_queue.pop_front()
         if not due.is_empty():
-            _show_video(due)
+            _show_video(due, preceding)
         if has_audio and not audio_finished and eof and queued_audio == 0 and audio_playback != null:
             if audio_capacity - audio_playback.get_frames_available() == 0:
                 clock_origin = position_seconds
@@ -582,6 +592,10 @@ func _message(header: Dictionary, data: PackedByteArray) -> void:
             has_audio = bool(header.audio)
             seek_slider.max_value = maxf(1.0, duration)
         "video":
+            var parity := int(header.get("parity", -2))
+            if parity < -1 or parity > 1 or int(header.height) != (420 if parity == -1 else 210):
+                _fail("デコーダーのフィールド情報が不正です。")
+                return
             if receiver != null:
                 video_queue.append(header)
                 return
@@ -603,14 +617,32 @@ func _message(header: Dictionary, data: PackedByteArray) -> void:
         "error":
             _fail(str(header.message))
 
-func _show_video(packet: Dictionary) -> void:
-    var image: Image = packet.image
-    if capture_texture == null or capture_texture.get_height() != image.get_height():
-        capture_texture = ImageTexture.create_from_image(image)
-        capture_view.texture = capture_texture
+func _upload_field(packet: Dictionary) -> void:
+    var parity := int(packet.parity)
+    if field_textures[parity] == null:
+        field_textures[parity] = ImageTexture.create_from_image(packet.image)
     else:
-        capture_texture.update(image)
+        field_textures[parity].update(packet.image)
+
+func _show_video(packet: Dictionary, preceding: Dictionary = {}) -> void:
+    var previous := current_field if preceding.is_empty() else int(preceding.parity)
     current_field = int(packet.parity)
+    var has_previous := current_field >= 0 and previous == (current_field ^ 1)
+    if current_field >= 0:
+        if has_previous and not preceding.is_empty():
+            _upload_field(preceding)
+        _upload_field(packet)
+        capture_texture = field_textures[current_field]
+        if has_previous:
+            field_material.set_shader_parameter("previous_field", field_textures[previous])
+            field_material.set_shader_parameter("current_parity", current_field)
+    elif capture_texture == null or capture_texture.get_height() != VIDEO_SIZE.y:
+        capture_texture = ImageTexture.create_from_image(packet.image)
+    else:
+        capture_texture.update(packet.image)
+    capture_view.texture = capture_texture
+    capture_view.material = field_material if has_previous else null
+    display_material.set_shader_parameter("has_previous_field", has_previous)
     last_video_pts = float(packet.pts)
     display_material.set_shader_parameter("actual_interlaced", current_field >= 0)
     display_material.set_shader_parameter("field_parity", maxi(0, current_field))
