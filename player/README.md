@@ -22,7 +22,9 @@ TurnTVリポジトリ内の別アプリとして追加しています。TurnTV�
 MP4、MKV、AVI、MOV、WebM、MPEG/TS/VOBなど、同梱PyAV/FFmpegのデコーダーが対応するローカル動画を再生します。最初の動画・音声トラックを使用します。DRM動画、字幕表示、プレイリスト、ストリーミングURLはこの版の対象外です。
 
 「映像調整」または右クリックから、TurnTVの信号劣化・色にじみ・RFノイズ・走査線・蛍光体マスク・ガンマ・画面カーブ・コンバージェンス・ハレーションを調整できます。
-CRT Studio／Famicom RF／軽量プリセット、最前面設定、映り込み付きベゼルのオン・オフも継承しています。
+CRT Studio／Famicom RF／軽量プリセット、最前面設定、ベゼル表示のオン・オフも継承しています。
+ベゼル画像はプレーヤーのシーンに埋め込み済みで、外部PNGは不要です。初回と旧設定からの移行時は表示をオンにします。
+「映像調整」→「映り込みの不透明度」で0（反射なし）〜1（最大）に調整できます。初期値は0.75で、終了時に表示設定と一緒に保存します。
 既存の「480i風」スイッチは表示せず、動画本来のフィールドを使用します。CRT効果を0にしても実フィールドの交互表示は維持します。
 設定はTurnTV用とは別の`turntvplayer_settings.json`へ終了時に保存します。
 
@@ -42,12 +44,15 @@ CRT Studio／Famicom RF／軽量プリセット、最前面設定、映り込み
 Godot 4.6以降、Python 3.11以降（推奨3.12）を用意し、リポジトリのルートで実行します。
 
 ```powershell
-python -m pip install -r player/backend/requirements.txt
+python -m pip install -r player/backend/requirements.txt scons
+# Windows x64、GitとVisual StudioのC++ビルドツールが必要
+python player/tools/build_windows.py --native-only
 godot --path . player/player.tscn
 # ファイルを指定して開く場合
 godot --path . player/player.tscn -- "C:\Movies\動画.mp4"
 ```
 
+Windows x64版はC++拡張が別スレッドで映像を受信し、RGB画像を作成します。初回ビルド時にgodot-cpp 10.0.1を取得します。拡張がない環境ではGDScript版に切り替わります。
 Windowsでは`player/run-player.cmd`も使用できます。GodotがPATHにない場合は環境変数`GODOT`へ実行ファイルのパスを設定してください。PythonがPATHにない場合は`TURNTVPLAYER_PYTHON`へPython実行ファイルのパスを設定します。
 
 ## Windows版のビルド
@@ -56,11 +61,11 @@ GitHub Actionsの **Build turnTVPlayer for Windows** を実行すると、`turnT
 ローカルビルドはWindows上で、Godot 4.6と同じ版のエクスポートテンプレートをインストールしてから実行します。
 
 ```powershell
-python -m pip install -r player/backend/requirements.txt pyinstaller
+python -m pip install -r player/backend/requirements.txt pyinstaller scons
 python player/tools/build_windows.py --godot "C:\Tools\Godot_v4.6-stable_win64.exe"
 ```
 
-出力先は`dist/turnTVPlayer/`です。`turnTVPlayer.exe`と`turntv_decoder.exe`を同じフォルダーに置きます。同梱デコーダーがある配布版では、利用者のPCへのPythonインストールは不要です。ライセンス文書も同じフォルダーで配布してください。
+出力先は`dist/turnTVPlayer/`です。`turnTVPlayer.exe`、`turntv_decoder.exe`、`turntv.dll`を含むフォルダーごと配布してください。同梱デコーダーがある配布版では、利用者のPCへのPythonインストールは不要です。ライセンス文書も同じフォルダーで配布してください。
 
 ## 検証
 

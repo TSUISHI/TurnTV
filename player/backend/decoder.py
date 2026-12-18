@@ -21,7 +21,9 @@ WIDTH, HEIGHT, AUDIO_RATE = 560, 420, 48000
 def send(sock, kind, data=b"", **metadata):
     header = json.dumps(dict(type=kind, bytes=len(data), **metadata),
                         ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    sock.sendall(struct.pack("<I", len(header)) + header + data)
+    sock.sendall(struct.pack("<I", len(header)) + header)
+    if len(data):
+        sock.sendall(data)
 
 
 def crop_rect(width, height, sar=Fraction(1), interlaced=False):
@@ -149,6 +151,7 @@ def events(path, position=0.0, mode="auto"):
         if not container.streams.video:
             raise ValueError("動画ストリームがありません。")
         video = container.streams.video[0]
+        video.codec_context.thread_type = "AUTO"
         audio = next(iter(container.streams.audio), None)
         origin = float(container.start_time or 0) / av.time_base
         fps = float(video.average_rate or video.guessed_rate or 30)
@@ -172,7 +175,15 @@ def events(path, position=0.0, mode="auto"):
             timestamp = float(result.pts * result.time_base) - origin
             if timestamp + 0.000001 < position:
                 return None
-            payload = result.to_ndarray().tobytes()
+            # Export RGB directly when FFmpeg has no row padding. For padded
+            # strides NumPy packs the visible columns in a single native copy.
+            plane = result.planes[0]
+            if plane.line_size == WIDTH * 3:
+                payload = memoryview(plane)[:WIDTH * 3 * result.height]
+            else:
+                import numpy as np
+                payload = np.ndarray((result.height, WIDTH * 3), dtype=np.uint8,
+                                     buffer=plane, strides=(plane.line_size, 1)).tobytes()
             return "video", payload, dict(pts=timestamp, parity=parity,
                                          width=WIDTH, height=result.height)
 
@@ -233,6 +244,7 @@ def main():
     args = parser.parse_args()
     with socket.create_connection(("127.0.0.1", args.port), timeout=10) as sock:
         sock.settimeout(None)
+        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         send(sock, "hello", token=args.token)
         try:
             for kind, payload, metadata in events(args.path, max(0, args.position), args.field_order):

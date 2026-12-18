@@ -43,7 +43,7 @@ class DecoderTests(unittest.TestCase):
                     'testsrc2=size=640x360:rate=50:duration=1', '-f', 'lavfi', '-i',
                     'sine=frequency=440:sample_rate=48000:duration=1', '-vf',
                     f'tinterlace=mode=interleave_{order}', '-c:v', 'mpeg2video',
-                    '-flags', '+ilme+ildct', '-top', '1' if order == 'top' else '0',
+                    '-flags', '+ilme+ildct',
                     '-q:v', '2', '-c:a', 'mp2', '-shortest', '-y', str(path)], check=True)
 
     @classmethod

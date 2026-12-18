@@ -11,3 +11,6 @@ wheel/build. Consult its bundled notices, [PyAV](https://github.com/PyAV-Org/PyA
 and [FFmpeg's legal page](https://ffmpeg.org/legal.html) before distributing a
 modified decoder. Decoder and player source are in this repository. No media is
 included in the distribution; regression tests generate synthetic media locally.
+
+The Windows image receiver links godot-cpp 10.0.1 (MIT).
+Its license is included as `dependency-licenses/godot-cpp.md`.

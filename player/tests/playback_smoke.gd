@@ -13,6 +13,14 @@ func check(condition: bool, message: String) -> void:
 func run() -> void:
     var player = load("res://player/player.tscn").instantiate()
     root.add_child(player)
+    if OS.get_environment("TURNTV_REQUIRE_NATIVE") == "1":
+        check(player.receiver != null, "native receiver loaded")
+    var texture: Texture2D = player.bezel_material.get_shader_parameter("bezel_texture")
+    check(texture != null and texture.get_size() == Vector2(1148, 860), "embedded bezel")
+    player.param_controls.reflection_amount.value = 0.0
+    check(player.bezel_material.get_shader_parameter("reflection_amount") == 0.0, "reflection off")
+    player.param_controls.reflection_amount.value = 0.75
+    check(player.bezel_material.get_shader_parameter("reflection_amount") == 0.75, "reflection slider")
     var timeout := Time.get_ticks_msec() + 12000
     while player.current_field < 0 and Time.get_ticks_msec() < timeout:
         await create_timer(0.03).timeout

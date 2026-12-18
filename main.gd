@@ -322,6 +322,10 @@ func _set_canvas_size(new_size: Vector2i) -> void:
 
 # ═══ レンダリングパイプライン構築 ═══════════════════════════════════════════════
 
+func _bezel_texture() -> Texture2D:
+    return load("res://assets/bezel.png")
+
+
 func _build_pipeline() -> void:
     # NTSCキャンバス: 黒背景の中央にキャプチャ画像を置く低解像度ビューポートです。
     canvas_viewport = SubViewport.new()
@@ -373,7 +377,7 @@ func _build_pipeline() -> void:
     bezel_rect.visible = false
     bezel_material = ShaderMaterial.new()
     bezel_material.shader = load("res://bezel.gdshader")
-    bezel_material.set_shader_parameter("bezel_texture", load("res://assets/bezel.png"))
+    bezel_material.set_shader_parameter("bezel_texture", _bezel_texture())
     bezel_rect.material = bezel_material
     add_child(bezel_rect)
 

@@ -80,7 +80,7 @@ def main():
             '--headless', '--max-fps', '60', '--quit-after', '300', '--log-file', str(log),
             '--', str(clip)], capture_output=True, text=True, errors='replace', timeout=40)
         text = result.stdout + result.stderr + (log.read_text(encoding='utf-8') if log.exists() else '')
-        if result.returncode != 0 or 'SCRIPT ERROR' in text or 'ERROR:' in text:
+        if result.returncode != 0 or 'SCRIPT ERROR' in text or 'ERROR:' in text or 'TurnTVReceiver unavailable' in text:
             raise RuntimeError(text)
         print('PASS: bundled Windows decoder (10 frames) and exported player startup')
 

@@ -15,11 +15,24 @@ def run(*args):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--godot', default=os.environ.get('GODOT', 'godot'))
+    parser.add_argument('--native-only', action='store_true')
     parser.add_argument('--output', type=Path, default=Path('dist/turnTVPlayer'))
     args = parser.parse_args()
     if sys.platform != 'win32':
         parser.error('Windows上で実行してください（デコーダーもWindows用にビルドします）。')
     repo = Path(__file__).resolve().parents[2]
+    build = repo / 'build'
+    build.mkdir(exist_ok=True)
+    (build / '.gdignore').touch()
+    cpp = build / 'godot-cpp'
+    if not cpp.exists():
+        run('git', 'clone', '--depth', '1', '--branch', '10.0.1-stable',
+            'https://github.com/godotengine/godot-cpp.git', cpp)
+    native = repo / 'player/native'
+    run(sys.executable, '-m', 'SCons', '-C', native, 'target=template_release', 'arch=x86_64', '-j8')
+    shutil.copy2(native / 'turntv.gdextension.in', native / 'bin/turntv.gdextension')
+    if args.native_only:
+        return
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='turntvplayer-build-') as temporary:
@@ -34,9 +47,16 @@ def main():
                      'crt_signal.gdshader.uid', 'crt_display.gdshader', 'bezel.gdshader',
                      'icon.svg']:
             shutil.copy2(repo / name, project / name)
-        shutil.copytree(repo / 'assets', project / 'assets')
         shutil.copytree(repo / 'player', project / 'player',
-                        ignore=shutil.ignore_patterns('__pycache__', 'tests', 'tools', 'backend'))
+                        ignore=shutil.ignore_patterns('__pycache__', 'tests', 'tools', 'backend', 'native'))
+        for name in ['turntv.dll', 'turntv.gdextension']:
+            target = project / 'player/native/bin' / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(native / 'bin' / name, target)
+        # Load the extension at engine startup, before the initial editor scan.
+        (project / '.godot').mkdir()
+        (project / '.godot/extension_list.cfg').write_text(
+            'res://player/native/bin/turntv.gdextension\n', encoding='utf-8')
         config = (repo / 'project.godot').read_text(encoding='utf-8')
         config = config.replace('config/name="turnTV"', 'config/name="turnTVPlayer"')
         config = config.replace('config/version="1.0.1"', 'config/version="0.1.0"')
@@ -61,7 +81,7 @@ application/file_description="420-line 4:3 CRT video player"
 application/file_version="0.1.0.0"
 application/product_version="0.1.0.0"
 ''', encoding='utf-8')
-        run(args.godot, '--headless', '--editor', '--path', project, '--quit')
+        run(args.godot, '--headless', '--import', '--path', project)
         run(args.godot, '--headless', '--path', project, '--export-release',
             'turnTVPlayer', output / 'turnTVPlayer.exe')
     if not (output / 'turnTVPlayer.exe').is_file():
@@ -72,6 +92,8 @@ application/product_version="0.1.0.0"
     # Keep decoder dependency notices that wheels ship, alongside the binary.
     import importlib.metadata
     notices = output / 'dependency-licenses'
+    notices.mkdir(exist_ok=True)
+    shutil.copy2(cpp / 'LICENSE.md', notices / 'godot-cpp.md')
     for package in ['av', 'numpy', 'pyinstaller']:
         dist = importlib.metadata.distribution(package)
         for entry in dist.files or []:
@@ -83,7 +105,7 @@ application/product_version="0.1.0.0"
                     destination.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(source, destination)
     print(f'Built {output / "turnTVPlayer.exe"}')
-    print('Distribute turnTVPlayer.exe and turntv_decoder.exe together.')
+    print('Distribute the entire output directory including turntv.dll.')
 
 
 if __name__ == '__main__':

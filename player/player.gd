@@ -7,6 +7,8 @@ const AUDIO_RATE := 48000.0
 const MAX_VIDEO_QUEUE := 12
 const MAX_AUDIO_QUEUE := 24000
 
+@export_storage var bezel_png: PackedByteArray
+var receiver: RefCounted
 var server := TCPServer.new()
 var peer: StreamPeerTCP
 var decoder_pid := -1
@@ -53,7 +55,26 @@ var dragging_seek := false
 var volume_value := 0.8
 var muted := false
 
+func _bezel_texture() -> Texture2D:
+    var image := Image.new()
+    if image.load_png_from_buffer(bezel_png) != OK:
+        push_error("埋め込みベゼル画像を読み込めません。")
+        return null
+    return ImageTexture.create_from_image(image)
+
+func _init_param_values() -> void:
+    super._init_param_values()
+    param_values.bezel_enabled = true
+    param_values.reflection_amount = 0.75
+
 func _ready() -> void:
+    const EXTENSION := "res://player/native/bin/turntv.gdextension"
+    if not ClassDB.class_exists("TurnTVReceiver") and FileAccess.file_exists(EXTENSION):
+        GDExtensionManager.load_extension(EXTENSION)
+    if ClassDB.class_exists("TurnTVReceiver"):
+        receiver = ClassDB.instantiate("TurnTVReceiver")
+    else:
+        push_warning("TurnTVReceiver unavailable. Using GDScript fallback.")
     get_window().title = "turnTVPlayer"
     get_window().borderless = false
     get_window().min_size = Vector2i(640, 680)
@@ -66,6 +87,8 @@ func _ready() -> void:
     _init_param_values()
     param_values["always_on_top"] = false
     _build_pipeline()
+    bezel_material.set_shader_parameter("reflection_min_luma", 0.035)
+    bezel_material.set_shader_parameter("reflection_outer_darkening", 0.5)
     display_material.shader = load("res://player/player_display.gdshader")
     _build_param_panel()
     # The inherited reselect action opens a movie in this application.
@@ -87,9 +110,16 @@ func _build_param_row(vbox: VBoxContainer, definition: Dictionary) -> void:
     if definition["name"] in ["capture_interval", "canvas_width", "canvas_height", "interlace_enabled", "interlace_bob_px", "interlace_dim"]:
         return
     super._build_param_row(vbox, definition)
+    if definition["name"] == "bezel_enabled":
+        super._build_param_row(vbox, {"name": "reflection_amount", "label": "映り込みの不透明度",
+            "min": 0.0, "max": 1.0, "step": 0.01})
 
 func _apply_param(param_name: String, value) -> void:
     if param_name in ["capture_interval", "canvas_width", "canvas_height", "interlace_enabled", "interlace_bob_px", "interlace_dim"]:
+        return
+    if param_name == "reflection_amount":
+        param_values.reflection_amount = clampf(float(value), 0.0, 1.0)
+        bezel_material.set_shader_parameter(param_name, param_values.reflection_amount)
         return
     super._apply_param(param_name, value)
 
@@ -257,6 +287,8 @@ func _start_decoder(target: float, remain_paused: bool) -> void:
     _update_play_button()
 
 func _stop_decoder() -> void:
+    if receiver != null:
+        receiver.stop()
     if peer != null:
         peer.disconnect_from_host()
         peer = null
@@ -341,13 +373,14 @@ func _process(delta: float) -> void:
     if not buffering and not paused and decoder_pid > 0:
         _pump_audio()
         position_seconds = _clock()
-        var shown := 0
+        # Only the last due image can reach this display refresh.
+        var due: Dictionary = {}
         while not video_queue.is_empty() and float(video_queue[0].pts) <= position_seconds + 0.002:
-            var packet: Dictionary = video_queue.pop_front()
-            _show_video(packet)
-            shown += 1
-        if shown > 1 and current_field >= 0:
-            dropped_fields += shown - 1
+            if not due.is_empty() and int(due.parity) >= 0:
+                dropped_fields += 1
+            due = video_queue.pop_front()
+        if not due.is_empty():
+            _show_video(due)
         if has_audio and not audio_finished and eof and queued_audio == 0 and audio_playback != null:
             if audio_capacity - audio_playback.get_frames_available() == 0:
                 clock_origin = position_seconds
@@ -377,8 +410,21 @@ func _receive() -> void:
         if server.is_connection_available():
             peer = server.take_connection()
             peer.set_no_delay(true)
+            if receiver != null:
+                receiver.start(peer)
         elif decoder_pid > 0 and Time.get_ticks_msec() - decoder_started > 15000:
             _fail("デコーダーから応答がありません。Python と PyAV / NumPy のインストールを確認してください。")
+        return
+    if receiver != null:
+        while video_queue.size() < MAX_VIDEO_QUEUE and queued_audio < MAX_AUDIO_QUEUE:
+            var packet: Dictionary = receiver.take()
+            if packet.is_empty():
+                break
+            var data: PackedByteArray = packet.get("data", PackedByteArray())
+            packet.erase("data")
+            _message(packet, data)
+            if peer == null or eof:
+                break
         return
     peer.poll()
     # Backpressure bounds memory and pauses the decoder without dropping fields.
@@ -439,10 +485,13 @@ func _message(header: Dictionary, data: PackedByteArray) -> void:
             has_audio = bool(header.audio)
             seek_slider.max_value = maxf(1.0, duration)
         "video":
+            if receiver != null:
+                video_queue.append(header)
+                return
             if int(header.width) != VIDEO_SIZE.x or int(header.height) not in [210, 420] or data.size() != int(header.width) * int(header.height) * 3:
                 _fail("デコーダーの映像サイズが不正です。")
                 return
-            header["data"] = data
+            header["image"] = Image.create_from_data(VIDEO_SIZE.x, int(header.height), false, Image.FORMAT_RGB8, data)
             video_queue.append(header)
         "audio":
             if int(header.samples) * 8 != data.size():
@@ -458,7 +507,7 @@ func _message(header: Dictionary, data: PackedByteArray) -> void:
             _fail(str(header.message))
 
 func _show_video(packet: Dictionary) -> void:
-    var image := Image.create_from_data(VIDEO_SIZE.x, int(packet.height), false, Image.FORMAT_RGB8, packet.data)
+    var image: Image = packet.image
     if capture_texture == null or capture_texture.get_height() != image.get_height():
         capture_texture = ImageTexture.create_from_image(image)
         capture_view.texture = capture_texture
@@ -584,7 +633,7 @@ func _fail(message: String) -> void:
 func _save_settings() -> void:
     var file := FileAccess.open(PLAYER_SETTINGS, FileAccess.WRITE)
     if file:
-        file.store_string(JSON.stringify({"version": 1, "params": param_values, "volume": volume_value, "window_size": [get_window().size.x, get_window().size.y]}, "  "))
+        file.store_string(JSON.stringify({"version": 2, "params": param_values, "volume": volume_value, "window_size": [get_window().size.x, get_window().size.y]}, "  "))
 
 func _load_settings() -> void:
     if not FileAccess.file_exists(PLAYER_SETTINGS):
@@ -594,8 +643,12 @@ func _load_settings() -> void:
         return
     var values = parsed.get("params", {})
     if values is Dictionary:
+        if values.has("reflection_amount"):
+            _apply_param("reflection_amount", values.reflection_amount)
         for definition in PARAM_DEFS:
             var name_value: String = definition.get("name", "")
+            if name_value == "bezel_enabled" and int(parsed.get("version", 1)) < 2:
+                continue
             if values.has(name_value):
                 param_values[name_value] = values[name_value]
     volume_value = clampf(float(parsed.get("volume", 0.8)), 0, 1)
