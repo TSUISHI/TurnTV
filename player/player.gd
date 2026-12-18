@@ -3,6 +3,7 @@ extends "res://main.gd"
 
 const PLAYER_SETTINGS := "user://turntvplayer_settings.json"
 const USER_PRESET := "user://turntvplayer_preset.cfg"
+const FIELD_ORDERS := ["auto", "tff", "bff", "progressive"]
 const VIDEO_SIZE := Vector2i(560, 420)
 const AUDIO_RATE := 48000.0
 const MAX_VIDEO_QUEUE := 12
@@ -35,7 +36,12 @@ var clock_started := 0.0
 var clock_origin := 0.0
 var last_video_pts := 0.0
 var fps := 30.0
-var field_order := "auto"
+var field_select := OptionButton.new()
+var field_order: String:
+    get:
+        return FIELD_ORDERS[maxi(0, field_select.selected)]
+    set(value):
+        field_select.select(maxi(0, FIELD_ORDERS.find(value)))
 var loop_enabled := false
 var dropped_fields := 0
 var current_field := -1
@@ -237,11 +243,9 @@ func _build_player_ui() -> void:
     modebar = HBoxContainer.new()
     modebar.position = Vector2(8, 42)
     add_child(modebar)
-    var field_select := OptionButton.new()
     for item in ["フィールド順: 自動", "上先行 (TFF)", "下先行 (BFF)", "プログレッシブ"]:
         field_select.add_item(item)
-    field_select.item_selected.connect(func(index: int):
-        field_order = ["auto", "tff", "bff", "progressive"][index]
+    field_select.item_selected.connect(func(_index: int):
         if movie_path != "":
             seek_to(position_seconds)
     )
@@ -813,7 +817,7 @@ func _save_settings() -> void:
     if file:
         _remember_window()
         file.store_string(JSON.stringify({"version": 2, "params": param_values, "volume": volume_value,
-            "deinterlace": deinterlace_check.button_pressed,
+            "field_order": field_order, "deinterlace": deinterlace_check.button_pressed,
             "window_position": [windowed_position.x, windowed_position.y],
             "window_size": [windowed_size.x, windowed_size.y]}, "  "))
 
@@ -823,6 +827,7 @@ func _load_settings() -> void:
     var parsed = JSON.parse_string(FileAccess.get_file_as_string(PLAYER_SETTINGS))
     if not parsed is Dictionary:
         return
+    field_order = str(parsed.get("field_order", "auto"))
     deinterlace_check.set_pressed_no_signal(bool(parsed.get("deinterlace", false)))
     var values = parsed.get("params", {})
     if values is Dictionary:

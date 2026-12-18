@@ -22,6 +22,7 @@ func click_at(point: Vector2, double_click := false) -> void:
 func run() -> void:
     var player = load("res://player/player.tscn").instantiate()
     root.add_child(player)
+    player.field_order = "auto"
     player.deinterlace_check.set_pressed_no_signal(false)
     if OS.get_environment("TURNTV_REQUIRE_NATIVE") == "1":
         check(player.receiver != null, "native receiver loaded")
