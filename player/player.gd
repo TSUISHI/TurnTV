@@ -2,6 +2,7 @@ extends "res://main.gd"
 ## Video front end. Shares TurnTV's complete NTSC/CRT controls and bezel pipeline.
 
 const PLAYER_SETTINGS := "user://turntvplayer_settings.json"
+const USER_PRESET := "user://turntvplayer_preset.cfg"
 const VIDEO_SIZE := Vector2i(560, 420)
 const AUDIO_RATE := 48000.0
 const MAX_VIDEO_QUEUE := 12
@@ -42,9 +43,12 @@ var audio_playback: AudioStreamGeneratorPlayback
 var audio_capacity := 0
 var submitted_audio := 0
 var audio_write_time := 0.0
+var user_preset_button: Button
+var save_preset_button: Button
 var screen_check := CheckBox.new()
 var deinterlace_check := CheckBox.new()
 var previous_window_mode := Window.MODE_WINDOWED
+var windowed_position := Vector2i.ZERO
 var windowed_size := Vector2i(840, 730)
 var modebar: HBoxContainer
 var bottom: VBoxContainer
@@ -101,6 +105,7 @@ func _ready() -> void:
     _rename_reselect(param_panel)
     _build_player_ui()
     _load_settings()
+    _remember_window()
     _apply_all_params()
     _sync_param_controls()
     _update_tv_layout()
@@ -111,6 +116,48 @@ func _ready() -> void:
         if FileAccess.file_exists(arg):
             call_deferred("open_movie", arg)
             break
+
+func _build_preset_actions(row: HBoxContainer, options: VBoxContainer) -> void:
+    user_preset_button = _button(row, "ユーザー", _restore_user_preset)
+    user_preset_button.disabled = not FileAccess.file_exists(USER_PRESET)
+    user_preset_button.tooltip_text = "一番下の「プリセットへ保存」で登録した映像設定を呼び出します。"
+    save_preset_button = _button(options, "プリセットへ保存", _save_user_preset)
+    save_preset_button.tooltip_text = "現在の映像設定で「ユーザー」を上書きします。"
+
+func _save_user_preset() -> void:
+    var preset := ConfigFile.new()
+    for key in param_controls:
+        if key != "always_on_top":
+            preset.set_value("video", key, param_values[key])
+    preset.set_value("playback", "deinterlace", deinterlace_check.button_pressed)
+    # Only replace the favorite after the new file has been written.
+    var path := ProjectSettings.globalize_path(USER_PRESET)
+    var result := preset.save(path + ".tmp")
+    if result == OK:
+        result = DirAccess.rename_absolute(path + ".tmp", path)
+    if result != OK:
+        error_dialog.dialog_text = "プリセットを保存できませんでした。" + error_string(result)
+        error_dialog.popup_centered()
+        return
+    user_preset_button.disabled = false
+    save_preset_button.text = "「ユーザー」に保存しました"
+    save_preset_button.disabled = true
+    await get_tree().create_timer(1.2).timeout
+    save_preset_button.text = "プリセットへ保存"
+    save_preset_button.disabled = false
+
+func _restore_user_preset() -> void:
+    var preset := ConfigFile.new()
+    if preset.load(USER_PRESET) != OK or not preset.has_section("video"):
+        error_dialog.dialog_text = "ユーザープリセットを読み込めませんでした。"
+        error_dialog.popup_centered()
+        return
+    var values := {}
+    for key in param_controls:
+        if key != "always_on_top" and preset.has_section_key("video", key):
+            values[key] = preset.get_value("video", key)
+    _apply_preset(values)
+    deinterlace_check.button_pressed = preset.get_value("playback", "deinterlace", deinterlace_check.button_pressed)
 
 func _build_extra_options(vbox: VBoxContainer) -> void:
     screen_check.text = "画面全体表示"
@@ -368,8 +415,7 @@ func _set_screen_only(enabled: bool) -> void:
     var win := get_window()
     if enabled:
         previous_window_mode = win.mode
-        if win.mode == Window.MODE_WINDOWED:
-            windowed_size = win.size
+        _remember_window()
     param_panel.hide()
     toolbar.visible = not enabled
     modebar.visible = not enabled
@@ -381,8 +427,7 @@ func toggle_fullscreen() -> void:
     if screen_check.button_pressed:
         screen_check.button_pressed = false
         return
-    if get_window().mode == Window.MODE_WINDOWED:
-        windowed_size = get_window().size
+    _remember_window()
     get_window().mode = Window.MODE_WINDOWED if get_window().mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
 
 func _now() -> float:
@@ -398,6 +443,7 @@ func _clock() -> float:
     return clock_origin + _now() - clock_started
 
 func _process(delta: float) -> void:
+    _remember_window()
     _receive()
     if buffering:
         if not video_queue.is_empty() and (not has_audio or queued_audio > 0 or eof):
@@ -676,13 +722,33 @@ func _fail(message: String) -> void:
     error_dialog.popup_centered(Vector2i(600, 160))
     push_error(message)
 
+func _remember_window() -> void:
+    var win := get_window()
+    if win.mode == Window.MODE_WINDOWED:
+        windowed_position = win.position
+        windowed_size = win.size
+
+func _restore_position(saved: Vector2i) -> void:
+    var win := get_window()
+    # Keep negative desktop coordinates if the title bar is still reachable.
+    var decoration := win.position - win.get_position_with_decorations()
+    var title := Rect2i(saved - decoration, Vector2i(win.size.x, maxi(1, decoration.y)))
+    for screen in DisplayServer.get_screen_count():
+        var visible := DisplayServer.screen_get_usable_rect(screen).intersection(title)
+        if visible.size.x >= 96 and visible.size.y >= mini(12, title.size.y):
+            win.position = saved
+            return
+    var area := DisplayServer.screen_get_usable_rect(DisplayServer.get_primary_screen())
+    if area.has_area():
+        win.position = area.position + ((area.size - win.size).max(Vector2i.ZERO) / 2).max(decoration)
+
 func _save_settings() -> void:
     var file := FileAccess.open(PLAYER_SETTINGS, FileAccess.WRITE)
     if file:
-        if get_window().mode == Window.MODE_WINDOWED and not screen_check.button_pressed:
-            windowed_size = get_window().size
+        _remember_window()
         file.store_string(JSON.stringify({"version": 2, "params": param_values, "volume": volume_value,
             "deinterlace": deinterlace_check.button_pressed,
+            "window_position": [windowed_position.x, windowed_position.y],
             "window_size": [windowed_size.x, windowed_size.y]}, "  "))
 
 func _load_settings() -> void:
@@ -707,6 +773,9 @@ func _load_settings() -> void:
     var window_size = parsed.get("window_size", [])
     if window_size is Array and window_size.size() == 2:
         get_window().size = Vector2i(maxi(640, int(window_size[0])), maxi(680, int(window_size[1])))
+    var position_array = parsed.get("window_position", [])
+    if position_array is Array and position_array.size() == 2:
+        _restore_position(Vector2i(int(position_array[0]), int(position_array[1])))
 
 func _quit_app() -> void:
     _save_settings()

@@ -469,6 +469,11 @@ func _build_param_panel() -> void:
             vbox.add_child(section_label)
             continue
         _build_param_row(vbox, def)
+    _build_preset_actions(preset_row, vbox)
+
+
+func _build_preset_actions(_row: HBoxContainer, _options: VBoxContainer) -> void:
+    pass
 
 
 # 1パラメータぶんのUI行（ラベル＋スライダー等）を作ります。
