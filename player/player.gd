@@ -785,11 +785,17 @@ func _tune_next() -> void:
     if decoder_pid > 0:
         tune_queue = remaining
 
+func _tune_channel(direction: int) -> void:
+    # Arrow keys and the Prev/Next buttons share this: skip dead stations for at most one lap.
+    tune_queue = playlist.channel_cycle(direction)
+    tune_queue.reverse()
+    _tune_next()
+
 func _seek_by(seconds: int) -> void:
     if movie_path.is_empty():
         return
     if live:
-        playlist.step(1 if seconds > 0 else -1, true)
+        _tune_channel(1 if seconds > 0 else -1)
         return
     _command((UI.text("%d秒進む") if seconds > 0 else UI.text("%d秒戻る")) % absi(seconds))
     seek_to(position_seconds + seconds)
@@ -1199,9 +1205,7 @@ func _input(event: InputEvent) -> void:
             _set_volume(volume_value + step)
         KEY_LEFT, KEY_RIGHT:
             if live and not event.echo:
-                tune_queue = playlist.channel_cycle(1 if event.keycode == KEY_RIGHT else -1)
-                tune_queue.reverse()
-                _tune_next()
+                _tune_channel(1 if event.keycode == KEY_RIGHT else -1)
             elif not event.echo:
                 var seconds := 60 if event.ctrl_pressed else 15
                 if event.shift_pressed:

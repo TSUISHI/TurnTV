@@ -47,6 +47,14 @@ func test_channel_cycle(base: String, a: String, b: String) -> void:
     await playing()
     check(player.movie_path == b and list.failed.has(bad3), "right continues to b")
     check(player.tune_queue.is_empty(), "first frame ends tuning")
+    # The on-screen Next Ch. button skips dead stations like the right arrow.
+    var bad4 := base + "/missing4.m3u8"
+    list.add(bad4)
+    player.open_movie(a)
+    player.navigation[3].pressed.emit()
+    check(player.movie_path == bad4, "Next button starts from a")
+    await playing()
+    check(player.movie_path == b and list.failed.has(bad4), "Next button continues to b")
     list.mark_failed(a, true)
     list.mark_failed(b, true)
     list.mark_failed(bad1, false)
@@ -56,7 +64,7 @@ func test_channel_cycle(base: String, a: String, b: String) -> void:
     while player.decoder_pid > 0 and Time.get_ticks_msec() < deadline:
         await create_timer(0.025).timeout
     check(player.decoder_pid < 0 and player.paused and player.tune_queue.is_empty(), "stop after one lap")
-    check(player.movie_path == bad2 and list.failed.size() == 5, "all candidates failed once")
+    check(player.movie_path == bad2 and list.failed.size() == 6, "all candidates failed once")
     press(KEY_LEFT)
     check(player.decoder_pid < 0, "all marked entries stay skipped")
 

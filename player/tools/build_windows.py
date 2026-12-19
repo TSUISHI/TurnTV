@@ -44,7 +44,7 @@ def main():
             '--specpath', work, repo / 'player/backend/decoder.py')
         project = work / 'project'
         project.mkdir()
-        for name in ['main.gd', 'main.gd.uid', 'main.tscn', 'crt_signal.gdshader',
+        for name in ['main.gd', 'main.gd.uid', 'main.tscn', 'window_tracker.gd', 'crt_signal.gdshader',
                      'crt_signal.gdshader.uid', 'crt_display.gdshader', 'bezel.gdshader',
                      'icon.svg']:
             shutil.copy2(repo / name, project / name)
@@ -62,6 +62,12 @@ def main():
         config = config.replace('config/name="turnTV"', 'config/name="turnTVPlayer"')
         config = config.replace('config/version="1.0.1"', f'config/version="{version}"')
         config = config.replace('window/size/always_on_top=true', 'window/size/always_on_top=false')
+        # Original CRT icon for the window, taskbar and exe; no Godot boot logo.
+        config = config.replace('config/icon="res://icon.svg"', '\n'.join([
+            'config/icon="res://player/icon/turntvplayer_icon_256.png"',
+            'config/windows_native_icon="res://player/icon/turntvplayer.ico"',
+            'boot_splash/show_image=false',
+            'boot_splash/bg_color=Color(0, 0, 0, 1)']))
         config = config.replace('run/main_scene="res://main.tscn"',
                                 'run/main_scene="res://player/player.tscn"')
         (project / 'project.godot').write_text(config, encoding='utf-8')
@@ -70,7 +76,7 @@ name="turnTVPlayer"
 platform="Windows Desktop"
 runnable=true
 export_filter="all_resources"
-include_filter=""
+include_filter="player/icon/*.ico"
 exclude_filter=""
 script_export_mode=2
 [preset.0.options]
@@ -78,6 +84,7 @@ binary_format/embed_pck=true
 binary_format/architecture="x86_64"
 texture_format/s3tc_bptc=true
 texture_format/etc2_astc=false
+application/icon="res://player/icon/turntvplayer.ico"
 application/product_name="turnTVPlayer"
 application/file_description="420-line 4:3 CRT video player"
 application/file_version="0.1.0.0"

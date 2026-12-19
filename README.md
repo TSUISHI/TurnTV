@@ -47,7 +47,7 @@ Press **F9** or click **Playlist / IPTV** to open the playlist. In full screen, 
 | A channel list URL | Paste the URL, click **Fetch M3U**, then double-click a station. |
 | A UTF-8 M3U or M3U8 file | Drop it onto the player or open it with **Ctrl+O**. |
 
-Press **← / →** or click **Prev Ch. / Next Ch.** to change stations. The channel name appears briefly in the upper left. The arrow keys skip local files and stations marked **✕**. If a station fails to start, the player continues in the same direction and stops after one full pass if none play.
+Press **← / →** or click **Prev Ch. / Next Ch.** to change stations. The channel name appears briefly in the upper left. Both skip local files and stations marked **✕**. If a station fails to start, the player continues in the same direction and stops after one full pass if none play.
 
 Press **F9** to retry a station marked **✕**. The mark clears when the picture appears. **Remove ✕ items** removes all marked entries from the playlist and leaves the original files on disk.
 

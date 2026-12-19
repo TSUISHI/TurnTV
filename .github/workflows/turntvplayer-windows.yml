@@ -6,6 +6,7 @@ on:
       - 'player/**'
       - '.github/workflows/turntvplayer-windows.yml'
       - 'main.gd'
+      - 'window_tracker.gd'
       - 'crt_*.gdshader'
       - 'bezel.gdshader'
       - 'assets/bezel.png'

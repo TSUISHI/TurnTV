@@ -32,6 +32,8 @@ def main():
     version = (Path(__file__).resolve().parents[1] / 'VERSION').read_text(encoding='utf-8').strip()
     notes = f'''## TurnTVPlayer v{version} — Windows x64
 
+- New original CRT TV icon in the taskbar, title bar and turnTVPlayer.exe. The Godot logo no longer appears at startup.
+- The on-screen Prev Ch. and Next Ch. buttons now skip unavailable stations like Left and Right, stopping after one pass.
 - Failed playlist entries are marked ✕. Retry to clear the mark or remove marked entries together.
 - Left and Right skip unavailable stations in the selected direction and stop after one pass.
 - Open Windows shortcuts in the file picker to browse their destination folders.
@@ -40,6 +42,8 @@ def main():
 - Left and Right change stations during IPTV playback and seek in local videos. Page Up and Page Down include local files.
 - Station names, order and the last selection are saved locally. URLs are stored in plain text.
 
+タスクバーと実行ファイルのアイコンをオリジナルのブラウン管テレビに変更し、起動時のGodotロゴを表示しないようにしました。
+画面上の「前の局」「次の局」ボタンも、左右キーと同じく受信できない局を飛ばして選局します。
 映像が出なかった項目には✕が付きます。再生できると印が消えます。「✕を一括削除」で印のある項目だけを一覧から外せます。
 左右キーでの選局時は受信できない局を同じ方向に飛ばし、一周しても受信できなければ停止します。
 
