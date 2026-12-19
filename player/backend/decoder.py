@@ -159,6 +159,10 @@ def is_network(path):
     return str(path).lower().startswith(("http://", "https://"))
 
 
+class NoVideoError(ValueError):
+    pass
+
+
 def events(path, position=0.0, mode="auto", deinterlace=False, decode_threads=0, video_only=False):
     import av
     options = {}
@@ -169,7 +173,7 @@ def events(path, position=0.0, mode="auto", deinterlace=False, decode_threads=0,
         })
     with av.open(str(path), **options) as container:
         if not container.streams.video:
-            raise ValueError("動画ストリームがありません。")
+            raise NoVideoError("No video track found.")
         video = container.streams.video[0]
         video.codec_context.thread_type = "AUTO"
         video.codec_context.thread_count = decode_threads or (4 if is_network(path) else 0)
@@ -295,8 +299,10 @@ def stream_movie(sock, args):
             send(sock, kind, payload, **metadata)
     except av.error.InvalidDataError:
         # Do not expose the full local path in the player's error dialog.
-        send(sock, "error", message=f"動画データを読み取れません。形式または破損を確認してください。\n"
-             f"Invalid or unsupported media: {'IPTV' if is_network(args.path) else Path(args.path).name}")
+        send(sock, "error", reason="invalid_media",
+             message=f"Invalid or unsupported media: {'IPTV' if is_network(args.path) else Path(args.path).name}")
+    except NoVideoError as exc:
+        send(sock, "error", reason="no_video", message=str(exc))
     except ConnectionError:
         raise
     except Exception as exc:

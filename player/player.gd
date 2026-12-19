@@ -1,6 +1,7 @@
 extends "res://main.gd"
 ## Video front end. Shares TurnTV's complete NTSC/CRT controls and bezel pipeline.
 
+const UI := preload("res://player/ui_language.gd")
 const PLAYER_SETTINGS := "user://turntvplayer_settings.json"
 const USER_PRESET := "user://turntvplayer_preset.cfg"
 const OVERLAY_DELAY_MS := 300
@@ -106,7 +107,7 @@ var muted := false
 func _bezel_texture() -> Texture2D:
     var image := Image.new()
     if image.load_png_from_buffer(bezel_png) != OK:
-        push_error("埋め込みベゼル画像を読み込めません。")
+        push_error(UI.text("埋め込みベゼル画像を読み込めません。"))
         return null
     return ImageTexture.create_from_image(image)
 
@@ -147,7 +148,7 @@ func _ready() -> void:
         process_mode = Node.PROCESS_MODE_DISABLED
         var delivered := instance.forward(initial_file)
         if not delivered:
-            var message := "起動中のプレーヤーに接続できませんでした。"
+            var message := UI.text("起動中のプレーヤーに接続できませんでした。")
             push_error(message)
             if DisplayServer.get_name() != "headless":
                 OS.alert(message, "turnTVPlayer")
@@ -182,7 +183,7 @@ func _ready() -> void:
     display_material.shader = load("res://player/player_display.gdshader")
     _build_param_panel()
     # The inherited reselect action opens a movie in this application.
-    _rename_reselect(param_panel)
+    _localize_picture_panel(param_panel)
     _build_player_ui()
     # Wait for the second press before changing the playback clock.
     click_timer.one_shot = true
@@ -204,11 +205,11 @@ func _ready() -> void:
         call_deferred("open_movie", initial_file)
 
 func _build_preset_actions(row: HBoxContainer, options: VBoxContainer) -> void:
-    user_preset_button = _button(row, "ユーザー", _restore_user_preset)
+    user_preset_button = _button(row, UI.text("ユーザー"), _restore_user_preset)
     user_preset_button.disabled = not FileAccess.file_exists(USER_PRESET)
-    user_preset_button.tooltip_text = "一番下の「プリセットへ保存」で登録した映像設定を呼び出します。"
-    save_preset_button = _button(options, "プリセットへ保存", _save_user_preset)
-    save_preset_button.tooltip_text = "現在の映像設定で「ユーザー」を上書きします。"
+    user_preset_button.tooltip_text = UI.text("一番下の「プリセットへ保存」で登録した映像設定を呼び出します。")
+    save_preset_button = _button(options, UI.text("プリセットへ保存"), _save_user_preset)
+    save_preset_button.tooltip_text = UI.text("現在の映像設定で「ユーザー」を上書きします。")
 
 func _save_user_preset() -> void:
     var preset := ConfigFile.new()
@@ -222,20 +223,20 @@ func _save_user_preset() -> void:
     if result == OK:
         result = DirAccess.rename_absolute(path + ".tmp", path)
     if result != OK:
-        error_dialog.dialog_text = "プリセットを保存できませんでした。" + error_string(result)
+        error_dialog.dialog_text = UI.text("プリセットを保存できませんでした。") + error_string(result)
         error_dialog.popup_centered()
         return
     user_preset_button.disabled = false
-    save_preset_button.text = "「ユーザー」に保存しました"
+    save_preset_button.text = UI.text("「ユーザー」に保存しました")
     save_preset_button.disabled = true
     await get_tree().create_timer(1.2).timeout
-    save_preset_button.text = "プリセットへ保存"
+    save_preset_button.text = UI.text("プリセットへ保存")
     save_preset_button.disabled = false
 
 func _restore_user_preset() -> void:
     var preset := ConfigFile.new()
     if preset.load(USER_PRESET) != OK or not preset.has_section("video"):
-        error_dialog.dialog_text = "ユーザープリセットを読み込めませんでした。"
+        error_dialog.dialog_text = UI.text("ユーザープリセットを読み込めませんでした。")
         error_dialog.popup_centered()
         return
     var values := {}
@@ -246,30 +247,30 @@ func _restore_user_preset() -> void:
     deinterlace_check.button_pressed = preset.get_value("playback", "deinterlace", deinterlace_check.button_pressed)
 
 func _build_extra_options(vbox: VBoxContainer) -> void:
-    screen_check.text = "画面全体表示"
-    screen_check.tooltip_text = "ウィンドウ枠と操作バーを隠します。Escで元に戻ります。"
+    screen_check.text = UI.text("画面全体表示")
+    screen_check.tooltip_text = UI.text("ウィンドウ枠と操作バーを隠します。Escで元に戻ります。")
     screen_check.focus_mode = Control.FOCUS_NONE
     screen_check.toggled.connect(_set_screen_only)
     vbox.add_child(screen_check)
-    deinterlace_check.text = "インターレース解除"
-    deinterlace_check.tooltip_text = "各フィールドの欠けたラインを補間し、420pで表示します。"
+    deinterlace_check.text = UI.text("インターレース解除")
+    deinterlace_check.tooltip_text = UI.text("各フィールドの欠けたラインを補間し、420pで表示します。")
     deinterlace_check.focus_mode = Control.FOCUS_NONE
     deinterlace_check.toggled.connect(func(_enabled: bool):
-        _command("インターレース解除 ON" if _enabled else "インターレース解除 OFF")
+        _command(UI.text("インターレース解除 ON") if _enabled else UI.text("インターレース解除 OFF"))
         if decoder_pid > 0:
             seek_to(position_seconds)
     )
     vbox.add_child(deinterlace_check)
-    super._build_param_row(vbox, {"name": "interlace_dim", "label": "前フィールドの明るさ",
+    super._build_param_row(vbox, {"name": "interlace_dim", "label": UI.text("前フィールドの明るさ"),
         "min": 0.0, "max": 1.0, "step": 0.01})
-    param_controls.interlace_dim.tooltip_text = "0で消灯、1で現在のフィールドと同じ明るさ。420i表示時のみ有効です。"
+    param_controls.interlace_dim.tooltip_text = UI.text("0で消灯、1で現在のフィールドと同じ明るさ。420i表示時のみ有効です。")
 
 func _build_param_row(vbox: VBoxContainer, definition: Dictionary) -> void:
     if definition["name"] in ["capture_interval", "canvas_width", "canvas_height", "interlace_enabled", "interlace_bob_px", "interlace_dim"]:
         return
     super._build_param_row(vbox, definition)
     if definition["name"] == "bezel_enabled":
-        super._build_param_row(vbox, {"name": "reflection_amount", "label": "映り込みの不透明度",
+        super._build_param_row(vbox, {"name": "reflection_amount", "label": UI.text("映り込みの不透明度"),
             "min": 0.0, "max": 1.0, "step": 0.01})
 
 func _apply_param(param_name: String, value) -> void:
@@ -281,13 +282,24 @@ func _apply_param(param_name: String, value) -> void:
         return
     super._apply_param(param_name, value)
 
-func _rename_reselect(node: Node) -> void:
-    if node is Button and node.text == "矩形を再選択":
-        node.text = "動画を開く"
-    if node is Label and node.text == "TVパラメータ調節（右クリックで閉じる）":
-        node.text = "映像調整（右クリックで閉じる）"
+func _localize_picture_panel(node: Node) -> void:
+    # The capture app and player share the same controls and parameter keys.
+    if node is OptionButton:
+        for index in node.item_count:
+            node.set_item_text(index, UI.text(node.get_item_text(index)))
+    elif node is Button:
+        node.text = UI.text("動画を開く" if node.text == "矩形を再選択" else node.text)
+    elif node is Label:
+        if node.text == "TVパラメータ調節（右クリックで閉じる）":
+            node.text = UI.text("映像調整（右クリックで閉じる）")
+        elif node.text.begins_with("── "):
+            node.text = "── " + UI.text(node.text.trim_prefix("── ").trim_suffix(" ──")) + " ──"
+        else:
+            node.text = UI.text(node.text)
+            if node.clip_text and not UI.japanese:
+                node.custom_minimum_size.x = 186
     for child in node.get_children():
-        _rename_reselect(child)
+        _localize_picture_panel(child)
 
 func _button(parent: Node, text_value: String, action: Callable) -> Button:
     var button := Button.new()
@@ -353,7 +365,7 @@ func _build_overlay_controls(stack: VBoxContainer) -> void:
     overlay_play = _button(overlay_controls, "▶", toggle_pause)
     overlay_play.custom_minimum_size.x = 36
     _navigation_button(overlay_controls, 15)
-    overlay_mute = _button(overlay_controls, "消音", _toggle_mute)
+    overlay_mute = _button(overlay_controls, UI.text("消音"), _toggle_mute)
     overlay_volume = HSlider.new()
     overlay_volume.focus_mode = Control.FOCUS_NONE
     overlay_volume.max_value = 1.0
@@ -367,21 +379,21 @@ func _build_overlay_controls(stack: VBoxContainer) -> void:
     overlay_percent.custom_minimum_size.x = 46
     overlay_percent.mouse_filter = Control.MOUSE_FILTER_IGNORE
     overlay_controls.add_child(overlay_percent)
-    _button(overlay_controls, "リスト", _show_list)
-    _button(overlay_controls, "全画面解除", toggle_fullscreen)
+    _button(overlay_controls, UI.text("リスト"), _show_list)
+    _button(overlay_controls, UI.text("全画面解除"), toggle_fullscreen)
 
 func _sync_volume() -> void:
     audio_player.volume_linear = 0.0 if muted else volume_value
     volume_slider.set_value_no_signal(volume_value)
     overlay_volume.set_value_no_signal(volume_value)
-    overlay_mute.text = "解除" if muted else "消音"
+    overlay_mute.text = UI.text("解除") if muted else UI.text("消音")
     overlay_percent.text = "%d%%" % roundi(volume_value * 100)
 
 func _set_volume(value: float) -> void:
     volume_value = clampf(value, 0.0, 1.0)
     muted = false
     _sync_volume()
-    _command("音量  " + overlay_percent.text)
+    _command(UI.text("音量  ") + overlay_percent.text)
 
 func _build_player_ui() -> void:
     toolbar = HBoxContainer.new()
@@ -390,17 +402,17 @@ func _build_player_ui() -> void:
     toolbar.offset_top = 6
     toolbar.offset_right = -8
     add_child(toolbar)
-    _button(toolbar, "開く", enter_select_mode)
+    _button(toolbar, UI.text("開く"), enter_select_mode)
     play_button = _button(toolbar, "▶", toggle_pause)
     _button(toolbar, "■", stop_movie)
     _navigation_button(toolbar, -10)
     _navigation_button(toolbar, 10)
-    _button(toolbar, "映像調整", _toggle_settings)
-    _button(toolbar, "全画面", toggle_fullscreen)
+    _button(toolbar, UI.text("映像調整"), _toggle_settings)
+    _button(toolbar, UI.text("全画面"), toggle_fullscreen)
     modebar = HBoxContainer.new()
     modebar.position = Vector2(8, 42)
     add_child(modebar)
-    for item in ["フィールド順: 自動", "上先行 (TFF)", "下先行 (BFF)", "プログレッシブ"]:
+    for item in [UI.text("フィールド順: 自動"), UI.text("上先行 (TFF)"), UI.text("下先行 (BFF)"), UI.text("プログレッシブ")]:
         field_select.add_item(item)
     field_select.focus_mode = Control.FOCUS_NONE
     field_select.item_selected.connect(func(_index: int):
@@ -410,14 +422,14 @@ func _build_player_ui() -> void:
     )
     modebar.add_child(field_select)
     var loop_check := CheckBox.new()
-    loop_check.text = "リピート"
+    loop_check.text = UI.text("リピート")
     loop_check.focus_mode = Control.FOCUS_NONE
     loop_check.toggled.connect(func(on: bool):
         loop_enabled = on
-        _command("リピート ON" if on else "リピート OFF")
+        _command(UI.text("リピート ON") if on else UI.text("リピート OFF"))
     )
     modebar.add_child(loop_check)
-    _button(modebar, "リスト / IPTV", _show_list).tooltip_text = "プレイリスト (F9)"
+    _button(modebar, UI.text("リスト / IPTV"), _show_list).tooltip_text = UI.text("プレイリスト (F9)")
 
     bottom = VBoxContainer.new()
     bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -451,7 +463,7 @@ func _build_player_ui() -> void:
     seek_slider.drag_ended.connect(func(changed: bool):
         dragging_seek = false
         if changed:
-            _command("シーク  " + _time_text(seek_slider.value))
+            _command(UI.text("シーク  ") + _time_text(seek_slider.value))
             seek_to(seek_slider.value)
     )
     row.add_child(seek_slider)
@@ -472,7 +484,7 @@ func _build_player_ui() -> void:
     time_label = Label.new()
     time_label.text = "00:00 / 00:00"
     transport.add_child(time_label)
-    _button(transport, "消音", _toggle_mute)
+    _button(transport, UI.text("消音"), _toggle_mute)
     volume_slider = HSlider.new()
     volume_slider.focus_mode = Control.FOCUS_NONE
     volume_slider.min_value = 0.0
@@ -483,7 +495,7 @@ func _build_player_ui() -> void:
     volume_slider.value_changed.connect(_set_volume)
     transport.add_child(volume_slider)
     status_label = Label.new()
-    status_label.text = "動画を開くか、ファイルをドロップしてください。560×420 / 中央4:3"
+    status_label.text = UI.text("動画を開くか、ファイルをドロップしてください。560×420 / 中央4:3")
     status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
     bottom.add_child(status_label)
     audio_player = AudioStreamPlayer.new()
@@ -501,11 +513,14 @@ func _build_player_ui() -> void:
     dialog = FileDialog.new()
     dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES
     dialog.access = FileDialog.ACCESS_FILESYSTEM
+    dialog.title = UI.text("ファイルを開く")
+    dialog.ok_button_text = UI.text("開く")
+    dialog.cancel_button_text = UI.text("キャンセル")
     # An embedded modal stays above the video, including in topmost/fullscreen mode.
     dialog.use_native_dialog = false
     dialog.transient = true
     dialog.exclusive = true
-    dialog.filters = PackedStringArray(["*.m3u,*.m3u8,*.mp4,*.mkv,*.avi,*.mov,*.webm,*.mpg,*.mpeg,*.m2ts,*.mts,*.ts,*.vob,*.ogv,*.wmv,*.m4v,*.flv;動画・プレイリスト", "*.m3u,*.m3u8;M3U / IPTV", "*;すべてのファイル"])
+    dialog.filters = PackedStringArray(["*.m3u,*.m3u8,*.mp4,*.mkv,*.avi,*.mov,*.webm,*.mpg,*.mpeg,*.m2ts,*.mts,*.ts,*.vob,*.ogv,*.wmv,*.m4v,*.flv;" + UI.text("動画・プレイリスト"), "*.m3u,*.m3u8;M3U / IPTV", "*;" + UI.text("すべてのファイル")])
     dialog.files_selected.connect(_files_dropped)
     add_child(dialog)
     var movies := OS.get_system_dir(OS.SYSTEM_DIR_MOVIES)
@@ -552,7 +567,7 @@ func _files_dropped(paths: PackedStringArray) -> void:
     if not first.is_empty():
         _play_entry(first)
     elif not paths.is_empty():
-        _command("リストを読み込めませんでした")
+        _command(UI.text("リストを読み込めませんでした"))
 
 func open_movie(path: String) -> void:
     _files_dropped(PackedStringArray([path]))
@@ -562,7 +577,7 @@ func _set_live(enabled: bool) -> void:
     seek_slider.visible = not live
     for button in navigation:
         var seconds: int = button.get_meta("seconds")
-        button.text = ("次の局" if seconds > 0 else "前の局") if live else "%+d秒" % seconds
+        button.text = (UI.text("次の局") if seconds > 0 else UI.text("前の局")) if live else UI.text("%+d秒") % seconds
 
 func _play_entry(path: String) -> void:
     if closing or path.is_empty():
@@ -618,7 +633,7 @@ func _start_decoder(target: float, remain_paused: bool, foreground_on_start := f
         if server.listen(port, "127.0.0.1") == OK:
             break
     if not server.is_listening():
-        _fail("動画デコーダーとの接続を開始できません。")
+        _fail(UI.text("動画デコーダーとの接続を開始できません。"))
         return
     token = Crypto.new().generate_random_bytes(24).hex_encode()
     var args := PackedStringArray(["--port", str(port), "--token", token,
@@ -645,9 +660,9 @@ func _start_decoder(target: float, remain_paused: bool, foreground_on_start := f
         decoder_pid = OS.create_process(python, args)
     decoder_started = Time.get_ticks_msec()
     if decoder_pid < 0:
-        _fail("デコーダーを起動できません。Python 3.11以降と player/backend/requirements.txt の依存関係をインストールしてください。")
+        _fail(UI.text("デコーダーを起動できません。Python 3.11以降と player/backend/requirements.txt の依存関係をインストールしてください。"))
         return
-    status_label.text = "読み込み中…"
+    status_label.text = UI.text("読み込み中…")
     _update_play_button()
 
 func _stop_decoder() -> void:
@@ -676,13 +691,13 @@ func _stop_decoder() -> void:
     audio_playback = null
 
 func stop_movie() -> void:
-    _command("停止")
+    _command(UI.text("停止"))
     progress_panel.hide()
     _stop_decoder()
     buffering = false
     paused = true
     position_seconds = 0.0
-    status_label.text = "停止"
+    status_label.text = UI.text("停止")
     _update_play_button()
 
 func toggle_pause() -> void:
@@ -705,7 +720,7 @@ func toggle_pause() -> void:
             _start_decoder(position_seconds, true)
             return
     paused = not paused
-    _command("一時停止" if paused else "再生")
+    _command(UI.text("一時停止") if paused else UI.text("再生"))
     if audio_playback != null:
         audio_player.stream_paused = paused
     clock_origin = position_seconds
@@ -720,7 +735,7 @@ func _update_play_button() -> void:
 func _toggle_mute() -> void:
     muted = not muted
     _sync_volume()
-    _command("消音" if muted else "消音解除")
+    _command(UI.text("消音") if muted else UI.text("消音解除"))
 
 func _seek_by(seconds: int) -> void:
     if movie_path.is_empty():
@@ -728,7 +743,7 @@ func _seek_by(seconds: int) -> void:
     if live:
         playlist.step(1 if seconds > 0 else -1, true)
         return
-    _command(("%d秒進む" if seconds > 0 else "%d秒戻る") % absi(seconds))
+    _command((UI.text("%d秒進む") if seconds > 0 else UI.text("%d秒戻る")) % absi(seconds))
     seek_to(position_seconds + seconds)
 
 func seek_to(target: float) -> void:
@@ -750,7 +765,7 @@ func _set_screen_only(enabled: bool) -> void:
     modebar.visible = not enabled
     bottom.visible = not enabled
     win.mode = Window.MODE_FULLSCREEN if enabled else previous_window_mode
-    _command("画面全体表示" if enabled else "画面全体表示を解除")
+    _command(UI.text("画面全体表示") if enabled else UI.text("画面全体表示を解除"))
     _update_tv_layout()
 
 func toggle_fullscreen() -> void:
@@ -762,7 +777,7 @@ func toggle_fullscreen() -> void:
     _remember_window()
     get_window().mode = Window.MODE_WINDOWED if get_window().mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
     _update_tv_layout()
-    _command("全画面" if get_window().mode == Window.MODE_FULLSCREEN else "通常表示")
+    _command(UI.text("全画面") if get_window().mode == Window.MODE_FULLSCREEN else UI.text("通常表示"))
 
 func _now() -> float:
     return Time.get_ticks_usec() / 1000000.0
@@ -826,7 +841,7 @@ func _process(delta: float) -> void:
             _show_video(due, preceding)
             if foreground_pending:
                 foreground_pending = false
-                _command(playlist.names[movie_path] if live else "再生")
+                _command(playlist.names[movie_path] if live else UI.text("再生"))
                 _raise_after_draw(decoder_pid)
         if has_audio and not audio_finished and eof and queued_audio == 0 and audio_playback != null:
             if audio_capacity - audio_playback.get_frames_available() == 0:
@@ -845,7 +860,7 @@ func _process(delta: float) -> void:
                 position_seconds = end_time
                 _update_play_button()
     if decoder_pid > 0 and not paused and Time.get_ticks_msec() - last_progress_ms > PLAYBACK_STALL_MS:
-        _fail("再生の進行が30秒間停止しました。動画・音声デコーダーまたは音声出力のログを確認してください。")
+        _fail(UI.text("再生の進行が30秒間停止しました。動画・音声デコーダーまたは音声出力のログを確認してください。"))
     if not paused and not buffering:
         frame_count += delta * 60.0
         signal_material.set_shader_parameter("frame_count", frame_count)
@@ -871,7 +886,7 @@ func _receive() -> void:
             if receiver != null:
                 receiver.start(peer)
         elif decoder_pid > 0 and Time.get_ticks_msec() - decoder_started > 15000:
-            _fail("デコーダーから応答がありません。Python と PyAV / NumPy のインストールを確認してください。")
+            _fail(UI.text("デコーダーから応答がありません。Python と PyAV / NumPy のインストールを確認してください。"))
         return
     var audio_limit := MAX_STARTUP_AUDIO_QUEUE if buffering else MAX_AUDIO_QUEUE
     if receiver != null:
@@ -893,7 +908,7 @@ func _receive() -> void:
     if available > 0:
         var result := peer.get_data(mini(available, 1048576))
         if result[0] != OK:
-            _fail("デコーダーとの通信に失敗しました。")
+            _fail(UI.text("デコーダーとの通信に失敗しました。"))
             return
         wire.append_array(result[1])
     for iteration in range(32):
@@ -904,19 +919,19 @@ func _receive() -> void:
                 break
             var length := int(wire.decode_u32(0))
             if length <= 0 or length > 4096:
-                _fail("デコーダーのヘッダーが不正です。")
+                _fail(UI.text("デコーダーのヘッダーが不正です。"))
                 return
             if wire.size() < 4 + length:
                 break
             var parsed = JSON.parse_string(wire.slice(4, 4 + length).get_string_from_utf8())
             if not parsed is Dictionary or not parsed.has("bytes"):
-                _fail("デコーダーのメッセージが不正です。")
+                _fail(UI.text("デコーダーのメッセージが不正です。"))
                 return
             pending_header = parsed
             wire = wire.slice(4 + length)
         var length := int(pending_header.bytes)
         if length < 0 or length > 1048576:
-            _fail("デコーダーのデータ長が不正です。")
+            _fail(UI.text("デコーダーのデータ長が不正です。"))
             return
         if wire.size() < length:
             break
@@ -928,12 +943,12 @@ func _receive() -> void:
         if peer == null:
             return
     if peer.get_status() == StreamPeerTCP.STATUS_NONE and not eof and wire.is_empty():
-        _fail("動画デコーダーが予期せず終了しました。")
+        _fail(UI.text("動画デコーダーが予期せず終了しました。"))
 
 func _message(header: Dictionary, data: PackedByteArray) -> void:
     if not authenticated:
         if header.get("type") != "hello" or header.get("token") != token:
-            _fail("動画デコーダーの接続認証に失敗しました。")
+            _fail(UI.text("動画デコーダーの接続認証に失敗しました。"))
             return
         authenticated = true
         return
@@ -949,19 +964,19 @@ func _message(header: Dictionary, data: PackedByteArray) -> void:
         "video":
             var parity := int(header.get("parity", -2))
             if parity < -1 or parity > 1 or int(header.height) != (420 if parity == -1 else 210):
-                _fail("デコーダーのフィールド情報が不正です。")
+                _fail(UI.text("デコーダーのフィールド情報が不正です。"))
                 return
             if receiver != null:
                 video_queue.append(header)
                 return
             if int(header.width) != VIDEO_SIZE.x or int(header.height) not in [210, 420] or data.size() != int(header.width) * int(header.height) * 3:
-                _fail("デコーダーの映像サイズが不正です。")
+                _fail(UI.text("デコーダーの映像サイズが不正です。"))
                 return
             header["image"] = Image.create_from_data(VIDEO_SIZE.x, int(header.height), false, Image.FORMAT_RGB8, data)
             video_queue.append(header)
         "audio":
             if int(header.samples) * 8 != data.size():
-                _fail("デコーダーの音声サイズが不正です。")
+                _fail(UI.text("デコーダーの音声サイズが不正です。"))
                 return
             header["pcm"] = data.to_float32_array()
             header["offset"] = 0
@@ -970,7 +985,13 @@ func _message(header: Dictionary, data: PackedByteArray) -> void:
         "eof":
             eof = true
         "error":
-            _fail(str(header.message))
+            match header.get("reason", ""):
+                "invalid_media":
+                    _fail(UI.text("動画データを読み取れません。形式または破損を確認してください。") + "\n" + playlist.names[movie_path])
+                "no_video":
+                    _fail(UI.text("動画ストリームがありません。"))
+                _:
+                    _fail(str(header.message))
 
 func _upload_field(packet: Dictionary) -> void:
     var parity := int(packet.parity)
@@ -1007,13 +1028,13 @@ func _show_video(packet: Dictionary, preceding: Dictionary = {}) -> void:
     display_material.set_shader_parameter("field_parity", maxi(0, current_field))
     var mode_text := "420i / %.2f fields/s" % (fps * 2.0) if current_field >= 0 else "420p / %.2f fps" % fps
     if packet.get("deinterlaced", false):
-        mode_text = "420p / %.2f fps（解除）" % (fps * 2.0)
-    status_label.text = "%s — %s / 中央4:3" % [playlist.names[movie_path], mode_text]
+        mode_text = UI.text("420p / %.2f fps（解除）") % (fps * 2.0)
+    status_label.text = UI.text("%s — %s / 中央4:3") % [playlist.names[movie_path], mode_text]
     var refresh := DisplayServer.screen_get_refresh_rate(get_window().current_screen)
     if current_field >= 0 and refresh > 0 and refresh + 0.1 < fps * 2.0:
-        status_label.text += " / ディスプレイのリフレッシュレートが不足"
+        status_label.text += UI.text(" / ディスプレイのリフレッシュレートが不足")
     if dropped_fields > 0:
-        status_label.text += " / 表示遅延による省略: %dフィールド" % dropped_fields
+        status_label.text += UI.text(" / 表示遅延による省略: %dフィールド") % dropped_fields
 
 func _start_audio() -> void:
     var generator := AudioStreamGenerator.new()
@@ -1134,7 +1155,7 @@ func _input(event: InputEvent) -> void:
 func _toggle_settings() -> void:
     _show_cursor()
     param_panel.visible = not param_panel.visible
-    _command("映像調整" if param_panel.visible else "映像調整を閉じる")
+    _command(UI.text("映像調整") if param_panel.visible else UI.text("映像調整を閉じる"))
 
 func _unhandled_input(event: InputEvent) -> void:
     if closing or dialog.visible or playlist.visible or error_dialog.visible:
@@ -1175,10 +1196,10 @@ func _fail(message: String) -> void:
     buffering = false
     paused = true
     _update_play_button()
-    status_label.text = "再生できません: " + message
+    status_label.text = UI.text("再生できません: ") + message
     error_dialog.dialog_text = message
     if live:
-        _command("受信できません  " + playlist.names[movie_path])
+        _command(UI.text("受信できません  ") + playlist.names[movie_path])
         return
     if not dialog.visible and not playlist.visible:
         error_dialog.popup_centered(Vector2i(600, 160))

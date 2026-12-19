@@ -25,6 +25,8 @@
 
 ## TurnTVPlayer
 
+TurnTVPlayer v1.2.2以降は、OSの表示言語が日本語なら日本語、それ以外なら英語で表示します。チャンネル名やファイル名は元の表記のままです。
+
 ![TurnTVPlayerで4:3の動画を再生した例。ブラウン管の走査線とベゼルへの映り込み](docs/images/turnTVPlayersample.png)
 
 ### Windowsで動画を再生する

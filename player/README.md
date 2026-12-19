@@ -3,9 +3,13 @@
 TurnTVのNTSC/RF・CRT表現と映り込み付きベゼルを継承した動画プレーヤーです。
 TurnTVリポジトリ内の別アプリとして追加しています。TurnTV本体は従来の画面キャプチャ用です。
 
-## IPTV / Playlists (v1.2.1)
+Starting with v1.2.2, TurnTVPlayer uses Japanese on systems with Japanese as the display language and English on all other systems. Channel names and file names stay as provided.
 
-Press **F9** or choose **リスト / IPTV**. Paste an HTTP(S) stream URL and choose **URLを再生** to play it. For a channel list URL choose **M3U取得**, then double-click a station. You can also drop a UTF-8 M3U or M3U8 file onto the player.
+TurnTVPlayer v1.2.2以降は、OSの表示言語が日本語なら日本語、それ以外なら英語で表示します。チャンネル名やファイル名は元の表記のままです。
+
+## IPTV / Playlists (v1.2.1+)
+
+Press **F9** or choose **Playlist / IPTV**. Paste an HTTP(S) stream URL and choose **Play URL** to play it. For a channel list URL choose **Fetch M3U**, then double-click a station. You can also drop a UTF-8 M3U or M3U8 file onto the player.
 
 **Left / Right** tunes the previous or next station while watching IPTV. The channel name flashes in the upper left. **Page Up / Page Down** navigates the full playlist, including local files. Order, names and URLs are saved locally in plain text. Press Play after restarting to return to the last selection.
 

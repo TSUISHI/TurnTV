@@ -131,6 +131,7 @@ class DecoderTests(unittest.TestCase):
             size = struct.unpack("<I", right.recv(4))[0]
             header = json.loads(right.recv(size))
             self.assertEqual(header["type"], "error")
+            self.assertEqual(header["reason"], "invalid_media")
             self.assertIn(path.name, header["message"])
             self.assertNotIn(str(self.root), header["message"])
             self.assertNotIn("InvalidDataError", header["message"])

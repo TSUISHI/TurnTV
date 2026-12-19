@@ -25,6 +25,8 @@ English | [日本語](README_ja.md)
 
 ## TurnTVPlayer
 
+Starting with v1.2.2, TurnTVPlayer uses Japanese on systems with Japanese as the display language and English on all other systems. Channel names and file names stay as provided.
+
 ![TurnTVPlayer playing a 4:3 video with CRT scanlines and a reflective bezel](docs/images/turnTVPlayersample.png)
 
 ### Play a video on Windows
@@ -37,23 +39,23 @@ The player uses the first video and audio tracks. Supported formats include MP4,
 
 ### Watch IPTV
 
-Press **F9** or click **リスト / IPTV** to open the playlist. In full screen, move the mouse and click **リスト**.
+Press **F9** or click **Playlist / IPTV** to open the playlist. In full screen, move the mouse and click **Playlist**.
 
 | What you have | How to play it |
 |---|---|
-| A single HTTP or HTTPS stream, including HLS | Paste the URL and click **URLを再生** (Play URL). |
-| A channel list URL | Paste the URL, click **M3U取得** (Fetch M3U), then double-click a station. |
+| A single HTTP or HTTPS stream, including HLS | Paste the URL and click **Play URL**. |
+| A channel list URL | Paste the URL, click **Fetch M3U**, then double-click a station. |
 | A UTF-8 M3U or M3U8 file | Drop it onto the player or open it with **Ctrl+O**. |
 
-Press **← / →** or click **前の局 / 次の局** to change stations. The channel name appears briefly in the upper left. Tuning skips local files and wraps from the last station to the first.
+Press **← / →** or click **Prev Ch. / Next Ch.** to change stations. The channel name appears briefly in the upper left. Tuning skips local files and wraps from the last station to the first.
 
 You can rename and reorder stations in the playlist. The player saves your list and last selection automatically. Press Play after restarting to open that selection. URLs, including any credentials they contain, are stored locally in plain text. Take care when sharing the playlist file.
 
 ### What happens to the picture?
 
 - **4:3 framing.** The player takes a centered 4:3 crop and scales it to 560 × 420. A 16:9 video loses 12.5% on each side. The player accounts for non-square pixels in DVD and DV footage.
-- **Interlaced motion.** For interlaced recordings, the player separates the fields before scaling. A 29.97 fps recording displays 59.94 fields per second, alternating between two sets of 210 lines. The previous field stays visible at 72% brightness by default. Adjust it from 0% to 100% under **前フィールドの明るさ**.
-- **Progressive playback.** Progressive video uses all 420 lines. For interlaced material, enable **インターレース解除** to reconstruct a full picture for each field with FFmpeg's BWDIF filter. You can override automatic field order with TFF or BFF.
+- **Interlaced motion.** For interlaced recordings, the player separates the fields before scaling. A 29.97 fps recording displays 59.94 fields per second, alternating between two sets of 210 lines. The previous field stays visible at 72% brightness by default. Adjust it from 0% to 100% under **Previous Field Level**.
+- **Progressive playback.** Progressive video uses all 420 lines. For interlaced material, enable **Deinterlace** to reconstruct a full picture for each field with FFmpeg's BWDIF filter. You can override automatic field order with TFF or BFF.
 
 To see every field separately, your display and GPU must keep up with the field rate. The player reports skipped fields in the status area.
 
@@ -68,7 +70,7 @@ The seek intervals below apply to local files. On IPTV, Left and Right change st
 | Click the picture or press Space | Play or pause |
 | Double-click the picture | Toggle borderless full screen |
 | Move the mouse over the picture | Show playback controls. Click or drag the seek bar for local files |
-| Right-click | Open or close picture settings (映像調整) |
+| Right-click | Open or close picture settings (Picture) |
 | ↑ / ↓ | Raise or lower volume by 3% |
 | M | Mute or unmute |
 | ← / → | Seek backward or forward 15 seconds |
@@ -82,7 +84,7 @@ In full screen, move the mouse to reveal playback, 15-second skip, mute, volume 
 
 ### Save your favorite picture
 
-Right-click to try **CRT Studio**, **Famicom RF** or **軽量** (Lightweight). Adjust the signal, phosphor mask, glow and bezel reflections, then click **プリセットへ保存** at the bottom of the panel. Select **ユーザー** at the right end of the preset row to restore your saved settings. Trying other presets leaves your favorite intact.
+Right-click to try **CRT Studio**, **Famicom RF** or **Lightweight**. Adjust the signal, phosphor mask, glow and bezel reflections, then click **Save Preset** at the bottom of the panel. Select **User** at the right end of the preset row to restore your saved settings. Trying other presets leaves your favorite intact.
 
 The player remembers the last field order, window position and size when you exit. See the [player guide in Japanese](player/README.md) for more settings, build instructions and tests.
 
@@ -136,6 +138,6 @@ The SHA-256 hash below applies only to the desktop capture executable.
 
 Both apps use Godot 4.6 with the GL Compatibility renderer. The first shader simulates the NTSC composite signal. The second draws the CRT image at the window's display resolution. The bezel shader reflects the processed image along the four edges, blurring and fading it toward the outer rim.
 
-If playback slows down at high resolutions, try **軽量** (Lightweight). For finer control, reduce halation, RGB convergence and horizontal sharpness, then try a smaller window. In TurnTV, increasing the capture interval can also reduce CPU usage.
+If playback slows down at high resolutions, try **Lightweight**. For finer control, reduce halation, RGB convergence and horizontal sharpness, then try a smaller window. In TurnTV, increasing the capture interval can also reduce CPU usage.
 
 The two-stage pipeline and bezel were ported from the author's game in development. [ShaderGlass](https://github.com/mausimus/ShaderGlass) inspired the presets and optical effects. [famicom-rf-hackrf-decoder](https://github.com/GOROman/famicom-rf-hackrf-decoder) informed the simulation of sync instability, tuning error, color burst variation and RF noise. The shaders were implemented for this project in Godot.

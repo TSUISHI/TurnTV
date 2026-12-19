@@ -5,6 +5,7 @@ signal play_requested(source: String)
 signal current_removed
 signal browse_requested
 
+const UI := preload("res://player/ui_language.gd")
 const STORE := "user://turntvplayer_playlist.json"
 const LIMIT := 16 * 1024 * 1024
 var entries: Array[String] = []
@@ -32,9 +33,9 @@ static func fallback(source: String) -> String:
     return host.split("@")[-1]
 
 func _ready() -> void:
-    title = "プレイリスト / IPTV"
-    ok_button_text = "再生"
-    cancel_button_text = "閉じる"
+    title = UI.text("プレイリスト / IPTV")
+    ok_button_text = UI.text("再生")
+    cancel_button_text = UI.text("閉じる")
     exclusive = true
     transient = true
     var box := VBoxContainer.new()
@@ -42,12 +43,12 @@ func _ready() -> void:
     add_child(box)
     var row := HBoxContainer.new()
     box.add_child(row)
-    address.placeholder_text = "https://…  配信またはリストのURL"
-    address.tooltip_text = "配信URLはこのPCに保存されます / URLs are saved locally"
+    address.placeholder_text = UI.text("https://…  配信またはリストのURL")
+    address.tooltip_text = UI.text("配信URLはこのPCに保存されます")
     address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     row.add_child(address)
-    _button(row, "URLを再生", _direct)
-    _button(row, "M3U取得", _fetch)
+    _button(row, UI.text("URLを再生"), _direct)
+    _button(row, UI.text("M3U取得"), _fetch)
     address.text_submitted.connect(func(_text: String): _direct())
     items.size_flags_vertical = Control.SIZE_EXPAND_FILL
     items.custom_minimum_size.y = 120
@@ -57,14 +58,14 @@ func _ready() -> void:
     items.item_selected.connect(func(index: int): title_edit.text = names[entries[index]])
     row = HBoxContainer.new()
     box.add_child(row)
-    title_edit.placeholder_text = "選択した局の名前"
+    title_edit.placeholder_text = UI.text("選択した局の名前")
     title_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     row.add_child(title_edit)
-    _button(row, "名前変更", _rename)
+    _button(row, UI.text("名前変更"), _rename)
     _button(row, "↑", _move.bind(-1))
     _button(row, "↓", _move.bind(1))
-    _button(row, "削除", _remove)
-    _button(row, "ファイル追加", func():
+    _button(row, UI.text("削除"), _remove)
+    _button(row, UI.text("ファイル追加"), func():
         hide()
         browse_requested.emit()
     )
@@ -113,7 +114,7 @@ func save() -> void:
         file.close()
         if ok and DirAccess.rename_absolute(STORE + ".tmp", STORE) == OK:
             return
-    notice.text = "プレイリストを保存できませんでした"
+    notice.text = UI.text("プレイリストを保存できませんでした")
     push_warning(notice.text)
 
 func show_list() -> void:
@@ -136,7 +137,7 @@ func _refresh(index: int) -> void:
         items.select(index)
         title_edit.text = names[entries[index]]
         items.call_deferred("ensure_current_is_visible")
-    notice.text = "%d 件  ・  自動保存  ・  ダブルクリックで再生" % entries.size()
+    notice.text = UI.text("%d 件  ・  自動保存  ・  ダブルクリックで再生") % entries.size()
 
 func _selected() -> int:
     var selection := items.get_selected_items()
@@ -189,7 +190,7 @@ func step(direction: int, channels_only: bool) -> void:
 func _direct() -> void:
     var url := address.text.strip_edges()
     if not network(url):
-        notice.text = "HTTP / HTTPS の配信URLを入力してください"
+        notice.text = UI.text("HTTP / HTTPS の配信URLを入力してください")
         return
     address.clear()
     hide()
@@ -201,9 +202,9 @@ func _fetch() -> void:
     var url := address.text.strip_edges()
     if network(url) and download.request(url) == OK:
         pending = url
-        notice.text = "プレイリストを取得中…"
+        notice.text = UI.text("プレイリストを取得中…")
     else:
-        notice.text = "HTTP / HTTPS のリストURLを入力してください"
+        notice.text = UI.text("HTTP / HTTPS のリストURLを入力してください")
 
 func _downloaded(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
     var url := pending
@@ -211,11 +212,11 @@ func _downloaded(result: int, code: int, _headers: PackedStringArray, body: Pack
     if url.is_empty():
         return
     if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-        notice.text = "リストを取得できませんでした（HTTP %d）" % code
+        notice.text = UI.text("リストを取得できませんでした（HTTP %d）") % code
         return
     var first := import_list(body.get_string_from_utf8(), url)
     if first.is_empty():
-        notice.text = "再生可能なチャンネルがありません"
+        notice.text = UI.text("再生可能なチャンネルがありません")
         return
     address.clear()
     _refresh(entries.find(first))
