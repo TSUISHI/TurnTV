@@ -34,9 +34,9 @@ HLSの配信マニフェストは1局として扱います。局名にはM3Uの 
 
 ## Windows版ダウンロード
 
-[TurnTVPlayer v1.2.2（Windows x64 ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) ・ [ZIPのSHA-256](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip.sha256)
+[TurnTVPlayer v1.2.3（Windows x64 ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) ・ [ZIPのSHA-256](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip.sha256)
 
-**旧版（IPTV対応前）**　[v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) ・ [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) ・ [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
+**旧版**　[v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) ・ [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) ・ [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) ・ [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
 
 ## 表示仕様
 
