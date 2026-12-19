@@ -7,6 +7,12 @@ TurnTVリポジトリ内の別アプリとして追加しています。TurnTV�
 
 [turnTVPlayer v0.1.2（Windows x64 ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) ・ [ZIPのSHA256](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip.sha256)
 
+ZIP SHA-256
+
+```text
+A68D991D9B6C367D0DEC25E4800F164B4B9D2D533EF11835C7BB880CE9EDA26D
+```
+
 ファイル選択画面をプレーヤー内に表示し、背面に隠れたり重複して開いたりする問題を修正しました。終了中は再生要求や遅れて届いたエラーを受け付けず、音声の解放を待ちます。
 
 MP4の並列デコードで音声が先に届いた場合に再生開始が止まる不具合を修正しました。開始前の音声バッファを通常再生の上限と分離し、冒頭を飛ばさず最初の映像を待てるようにしました。一時停止中のシークは映像だけを取得します。16・32スレッドのH.264/AACとWMVで再生開始・終端までを検証します。

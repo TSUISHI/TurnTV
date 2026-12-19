@@ -10,15 +10,15 @@
 
 | アプリ | 用途 | ダウンロード |
 |---|---|---|
-| **TurnTVPlayer** | 動画ファイルを再生 | [TurnTVPlayer v0.1.1（ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) |
+| **TurnTVPlayer** | 動画ファイルを再生 | [TurnTVPlayer v0.1.2（ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) |
 | **TurnTV** | デスクトップの一部をリアルタイム表示 | [TurnTV v1.0.1（EXE）](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.1/TurnTV_v1.0.1.exe) |
 
-[TurnTVPlayerのリリース情報とSHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v0.1.1) ・ [TurnTVのリリース情報](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.1)
+[TurnTVPlayerのリリース情報とSHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v0.1.2) ・ [TurnTVのリリース情報](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.1)
 
-**TurnTVPlayer v0.1.1 ZIP — SHA-256**
+**TurnTVPlayer v0.1.2 ZIP — SHA-256**
 
 ```text
-C1C6ACA64231EF29F1BE20A62C2EF9FAA04A77FCA39F0323FB402FEB9E4133DD
+A68D991D9B6C367D0DEC25E4800F164B4B9D2D533EF11835C7BB880CE9EDA26D
 ```
 
 ## TurnTVPlayer
@@ -27,7 +27,7 @@ C1C6ACA64231EF29F1BE20A62C2EF9FAA04A77FCA39F0323FB402FEB9E4133DD
 
 ### Windowsで動画を再生する
 
-1. [TurnTVPlayerのZIPファイル](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip)をダウンロードします。
+1. [TurnTVPlayerのZIPファイル](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip)をダウンロードします。
 2. ZIPをフォルダーごと展開します。`turnTVPlayer.exe`、`turntv_decoder.exe`、`turntv.dll` は同じフォルダーに置いてください。配布版にはデコーダーが付属し、Pythonのインストールは不要です。
 3. `turnTVPlayer.exe` を起動して動画をドロップするか、**Ctrl+O** でファイルを開きます。起動中にエクスプローラーから別の動画を開くと、同じウィンドウで再生します。
 

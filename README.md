@@ -10,15 +10,15 @@ English | [日本語](README_ja.md)
 
 | App | Use it to | Download |
 |---|---|---|
-| **TurnTVPlayer** | Play local video files | [Download TurnTVPlayer v0.1.1 (ZIP)](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) |
+| **TurnTVPlayer** | Play local video files | [Download TurnTVPlayer v0.1.2 (ZIP)](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) |
 | **TurnTV** | View a live area of your desktop | [Download TurnTV v1.0.1 (EXE)](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.1/TurnTV_v1.0.1.exe) |
 
-[TurnTVPlayer release notes and SHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v0.1.1) · [TurnTV release notes](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.1)
+[TurnTVPlayer release notes and SHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v0.1.2) · [TurnTV release notes](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.1)
 
-**TurnTVPlayer v0.1.1 ZIP — SHA-256**
+**TurnTVPlayer v0.1.2 ZIP — SHA-256**
 
 ```text
-C1C6ACA64231EF29F1BE20A62C2EF9FAA04A77FCA39F0323FB402FEB9E4133DD
+A68D991D9B6C367D0DEC25E4800F164B4B9D2D533EF11835C7BB880CE9EDA26D
 ```
 
 ## TurnTVPlayer
@@ -27,7 +27,7 @@ C1C6ACA64231EF29F1BE20A62C2EF9FAA04A77FCA39F0323FB402FEB9E4133DD
 
 ### Play a video on Windows
 
-1. [Download the TurnTVPlayer ZIP](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip).
+1. [Download the TurnTVPlayer ZIP](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip).
 2. Extract the entire archive. Keep `turnTVPlayer.exe`, `turntv_decoder.exe` and `turntv.dll` together. The packaged player includes its decoder, so you can run it without installing Python.
 3. Start `turnTVPlayer.exe` and drop a video onto the window, or press **Ctrl+O**. Opening another video through Windows sends it to the running player.
 
