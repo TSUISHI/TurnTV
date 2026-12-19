@@ -3,7 +3,24 @@
 TurnTVのNTSC/RF・CRT表現と映り込み付きベゼルを継承した動画プレーヤーです。
 TurnTVリポジトリ内の別アプリとして追加しています。TurnTV本体は従来の画面キャプチャ用です。
 
-## Windows版ダウンロード
+## IPTV / Playlists (v0.2.0)
+
+Press **F9** or choose **リスト / IPTV**. Paste an HTTP(S) stream URL and choose **URLを再生** to play it. For a channel list URL choose **M3U取得**, then double-click a station. You can also drop a UTF-8 M3U or M3U8 file onto the player.
+
+**Left / Right** tunes the previous or next station while watching IPTV. The channel name flashes in the upper left. **Page Up / Page Down** navigates the full playlist, including local files. Order, names and URLs are saved locally in plain text. Press Play after restarting to return to the last selection.
+
+## IPTVとプレイリスト（v0.2.0）
+
+1. **F9** または「リスト / IPTV」で一覧を開きます。全画面ではマウスを動かして「リスト」を押します。
+2. HTTP(S) の配信URLは「URLを再生」、チャンネル一覧のURLは「M3U取得」で追加します。取得後は局をダブルクリックして再生します。「開く」やドロップでも動画とM3U／M3U8（UTF-8、16 MiBまで）を追加できます。
+3. IPTVの視聴中は **← / →** または「前の局」「次の局」で選局します。動画ファイルを飛ばし、最後の局の次は最初の局に戻ります。局名は左上に約0.25秒表示されます。
+4. 局を選んで名前を編集し「名前変更」で確定します。↑・↓ボタンで順番を変更できます。「削除」はリストから外す操作です。元の動画ファイルは残ります。
+
+HLSの配信マニフェストは1局として扱います。局名にはM3Uの `#EXTINF` の表示名、次に `tvg-name` を使用します。再生できない局でも左右キーで次の局へ移れます。
+
+一覧、再生順、最後の選択は `user://turntvplayer_playlist.json` に自動保存されます。再起動後に再生を押すと、最後に選んだ項目から再開します。起動だけで配信先には接続しません。URLの認証情報も平文で保存されるため、このファイルの共有にはご注意ください。
+
+## Windows版ダウンロード（v0.1.2、IPTV対応前）
 
 [turnTVPlayer v0.1.2（Windows x64 ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) ・ [ZIPのSHA256](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip.sha256)
 
@@ -61,12 +78,15 @@ CRT Studio／Famicom RF／軽量プリセット、最前面設定、ベゼル表
 
 | 操作 | 動作 |
 |---|---|
-| Ctrl+O / 開く | 動画ファイルを開く |
+| Ctrl+O / 開く | 動画ファイル・M3U・M3U8を開く（複数選択可） |
+| F9 | プレイリストを開く |
+| PageUp / PageDown | 全項目の前へ／次へ |
+| IPTV視聴中の ← / → | 前の局／次の局（Ctrl・Shiftを押していても選局） |
 | 映像を左クリック | 再生・一時停止（ダブルクリックの判定後） |
 | 映像を左ダブルクリック | 枠・操作バーのない画面全体表示と通常表示を切り替え。再生状態は維持 |
 | Space | 再生・一時停止 |
 | ↑ / ↓ | 音量を3%ずつ増減（消音解除） |
-| ← / → | 前後15秒 |
+| 動画ファイルの ← / → | 前後15秒 |
 | Ctrl + ← / → | 前後60秒 |
 | Shift + ← / → | 前後180秒 |
 | Ctrl + Shift + ← / → | 前後600秒 |
@@ -105,6 +125,12 @@ python player/tools/build_windows.py --godot "C:\Tools\Godot_v4.6-stable_win64.e
 出力先は`dist/turnTVPlayer/`です。`turnTVPlayer.exe`、`turntv_decoder.exe`、`turntv.dll`を含むフォルダーごと配布してください。同梱デコーダーがある配布版では、利用者のPCへのPythonインストールは不要です。ライセンス文書も同じフォルダーで配布してください。
 
 ## 検証
+
+IPTVの受信、チャンネル切り替え、リストの復元は、FFmpegをPATHに入れて次のコマンドで検証できます。配信サーバーはテスト中だけPC内で動作します。最後の引数を省略するとソース版のみを検証します。
+
+```powershell
+python player/tests/check_iptv.py godot dist/turnTVPlayer/turnTVPlayer.exe
+```
 
 ```powershell
 python -m unittest discover -s player/tests -v

@@ -155,14 +155,24 @@ class VideoConverter:
             yield from self._separated()
 
 
+def is_network(path):
+    return str(path).lower().startswith(("http://", "https://"))
+
+
 def events(path, position=0.0, mode="auto", deinterlace=False, decode_threads=0, video_only=False):
     import av
-    with av.open(str(path)) as container:
+    options = {}
+    if is_network(path):
+        # HLS playlists may refer to other manifests, segments and keys.
+        options = dict(timeout=(15.0, 15.0), options={
+            "protocol_whitelist": "http,https,tcp,tls,crypto",
+        })
+    with av.open(str(path), **options) as container:
         if not container.streams.video:
             raise ValueError("動画ストリームがありません。")
         video = container.streams.video[0]
         video.codec_context.thread_type = "AUTO"
-        video.codec_context.thread_count = decode_threads
+        video.codec_context.thread_count = decode_threads or (4 if is_network(path) else 0)
         audio = None if video_only else next(iter(container.streams.audio), None)
         origin = float(container.start_time or 0) / av.time_base
         fps = float(video.average_rate or video.guessed_rate or 30)
@@ -235,7 +245,14 @@ def events(path, position=0.0, mode="auto", deinterlace=False, decode_threads=0,
 
         decoded_streams = set()
         skipped_seek_packets = 0
+        # Live HLS starts near the edge of a sliding playlist. Its container
+        # start can precede the first received packet by minutes or hours.
+        align_start = position == 0 and (is_network(path) or container.format.name == "hls")
         for packet in container.demux(streams):
+            if align_start and packet.pts is not None:
+                origin = float(packet.pts * packet.time_base)
+                fallback_time = origin
+                align_start = False
             try:
                 decoded = packet.decode()
             except av.error.InvalidDataError:
@@ -279,11 +296,12 @@ def stream_movie(sock, args):
     except av.error.InvalidDataError:
         # Do not expose the full local path in the player's error dialog.
         send(sock, "error", message=f"動画データを読み取れません。形式または破損を確認してください。\n"
-             f"Invalid or unsupported media: {args.path.name}")
+             f"Invalid or unsupported media: {'IPTV' if is_network(args.path) else Path(args.path).name}")
     except ConnectionError:
         raise
     except Exception as exc:
-        send(sock, "error", message=f"{type(exc).__name__}: {exc}")
+        detail = "IPTV stream unavailable" if is_network(args.path) else str(exc)
+        send(sock, "error", message=f"{type(exc).__name__}: {detail}")
 
 
 def main():
@@ -295,7 +313,8 @@ def main():
     parser.add_argument("--deinterlace", action="store_true")
     parser.add_argument("--decode-threads", type=int, choices=range(65), default=0)
     parser.add_argument("--video-only", action="store_true")
-    parser.add_argument("path", type=Path)
+    # pathlib would turn https:// into https:/ and break signed URLs.
+    parser.add_argument("path")
     args = parser.parse_args()
     with socket.create_connection(("127.0.0.1", args.port), timeout=10) as sock:
         sock.settimeout(None)

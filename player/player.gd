@@ -93,6 +93,10 @@ var volume_slider: HSlider
 var play_button: Button
 var status_label: Label
 var time_label: Label
+const Playlist := preload("res://player/playlist.gd")
+var playlist: Playlist
+var live := false
+var navigation: Array[Button] = []
 var dialog: FileDialog
 var error_dialog: AcceptDialog
 var dragging_seek := false
@@ -130,7 +134,7 @@ func _external_open(path: String) -> void:
         return
     if get_window().mode == Window.MODE_MINIMIZED:
         get_window().mode = Window.MODE_WINDOWED
-    if path.is_empty() and dialog.visible:
+    if path.is_empty() and (dialog.visible or playlist.visible):
         return
     if path.is_empty():
         DisplayServer.window_move_to_foreground(get_window().get_window_id())
@@ -320,30 +324,35 @@ func _update_overlays() -> void:
         command_label.hide()
     if progress_panel.visible:
         var hovering := progress_panel.get_global_rect().has_point(get_global_mouse_position())
-        if duration <= 0 or (not dragging_volume and not dragging_seek and not hovering and now >= progress_until):
+        if (duration <= 0 and not live) or (not dragging_volume and not dragging_seek and not hovering and now >= progress_until):
             progress_panel.hide()
         else:
-            progress_time.text = "%s / %s" % [_time_text(seek_slider.value), _time_text(duration)]
+            progress_time.text = "LIVE" if live else "%s / %s" % [_time_text(seek_slider.value), _time_text(duration)]
 
     # Share the bar's timeout and keep the pointer available over other controls.
     var hide_cursor := (get_window().mode == Window.MODE_FULLSCREEN and get_window().has_focus()
-        and decoder_pid > 0 and duration > 0 and not progress_panel.visible and now >= progress_until
-        and not param_panel.visible and not dialog.visible and not error_dialog.visible
+        and decoder_pid > 0 and (live or duration > 0) and not progress_panel.visible and now >= progress_until
+        and not param_panel.visible and not playlist.visible and not dialog.visible and not error_dialog.visible
         and get_viewport().gui_get_hovered_control() == null)
     if hide_cursor and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
         Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
     elif not hide_cursor and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN:
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+func _navigation_button(row: HBoxContainer, seconds: int) -> void:
+    var button := _button(row, "", _seek_by.bind(seconds))
+    button.set_meta("seconds", seconds)
+    navigation.append(button)
+
 func _build_overlay_controls(stack: VBoxContainer) -> void:
     overlay_controls = HBoxContainer.new()
     overlay_controls.alignment = BoxContainer.ALIGNMENT_CENTER
     overlay_controls.add_theme_constant_override("separation", 8)
     stack.add_child(overlay_controls)
-    _button(overlay_controls, "−15秒", func(): _seek_by(-15))
+    _navigation_button(overlay_controls, -15)
     overlay_play = _button(overlay_controls, "▶", toggle_pause)
     overlay_play.custom_minimum_size.x = 36
-    _button(overlay_controls, "+15秒", func(): _seek_by(15))
+    _navigation_button(overlay_controls, 15)
     overlay_mute = _button(overlay_controls, "消音", _toggle_mute)
     overlay_volume = HSlider.new()
     overlay_volume.focus_mode = Control.FOCUS_NONE
@@ -358,6 +367,7 @@ func _build_overlay_controls(stack: VBoxContainer) -> void:
     overlay_percent.custom_minimum_size.x = 46
     overlay_percent.mouse_filter = Control.MOUSE_FILTER_IGNORE
     overlay_controls.add_child(overlay_percent)
+    _button(overlay_controls, "リスト", _show_list)
     _button(overlay_controls, "全画面解除", toggle_fullscreen)
 
 func _sync_volume() -> void:
@@ -383,8 +393,8 @@ func _build_player_ui() -> void:
     _button(toolbar, "開く", enter_select_mode)
     play_button = _button(toolbar, "▶", toggle_pause)
     _button(toolbar, "■", stop_movie)
-    _button(toolbar, "−10秒", func(): _seek_by(-10))
-    _button(toolbar, "+10秒", func(): _seek_by(10))
+    _navigation_button(toolbar, -10)
+    _navigation_button(toolbar, 10)
     _button(toolbar, "映像調整", _toggle_settings)
     _button(toolbar, "全画面", toggle_fullscreen)
     modebar = HBoxContainer.new()
@@ -407,6 +417,7 @@ func _build_player_ui() -> void:
         _command("リピート ON" if on else "リピート OFF")
     )
     modebar.add_child(loop_check)
+    _button(modebar, "リスト / IPTV", _show_list).tooltip_text = "プレイリスト (F9)"
 
     bottom = VBoxContainer.new()
     bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
@@ -449,6 +460,7 @@ func _build_player_ui() -> void:
     progress_time.mouse_filter = Control.MOUSE_FILTER_IGNORE
     row.add_child(progress_time)
     _build_overlay_controls(stack)
+    _set_live(false)
     command_label = Label.new()
     command_label.add_theme_stylebox_override("normal", _overlay_style())
     command_label.add_theme_font_size_override("font_size", 20)
@@ -476,15 +488,25 @@ func _build_player_ui() -> void:
     bottom.add_child(status_label)
     audio_player = AudioStreamPlayer.new()
     add_child(audio_player)
+    playlist = Playlist.new()
+    playlist.play_requested.connect(_play_entry)
+    playlist.current_removed.connect(func():
+        stop_movie()
+        movie_path = ""
+        _set_live(false)
+        get_window().title = "turnTVPlayer"
+    )
+    playlist.browse_requested.connect(enter_select_mode)
+    add_child(playlist)
     dialog = FileDialog.new()
-    dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+    dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES
     dialog.access = FileDialog.ACCESS_FILESYSTEM
     # An embedded modal stays above the video, including in topmost/fullscreen mode.
     dialog.use_native_dialog = false
     dialog.transient = true
     dialog.exclusive = true
-    dialog.filters = PackedStringArray(["*.mp4,*.mkv,*.avi,*.mov,*.webm,*.mpg,*.mpeg,*.m2ts,*.mts,*.ts,*.vob,*.ogv,*.wmv,*.m4v,*.flv;動画", "*;すべてのファイル"])
-    dialog.file_selected.connect(open_movie)
+    dialog.filters = PackedStringArray(["*.m3u,*.m3u8,*.mp4,*.mkv,*.avi,*.mov,*.webm,*.mpg,*.mpeg,*.m2ts,*.mts,*.ts,*.vob,*.ogv,*.wmv,*.m4v,*.flv;動画・プレイリスト", "*.m3u,*.m3u8;M3U / IPTV", "*;すべてのファイル"])
+    dialog.files_selected.connect(_files_dropped)
     add_child(dialog)
     var movies := OS.get_system_dir(OS.SYSTEM_DIR_MOVIES)
     if not movies.is_empty() and DirAccess.dir_exists_absolute(movies):
@@ -498,18 +520,51 @@ func _build_player_ui() -> void:
     param_panel.offset_bottom = -100
 
 func enter_select_mode() -> void:
-    if closing or dialog.visible or error_dialog.visible:
+    if closing or dialog.visible or playlist.visible or error_dialog.visible:
         return
     click_timer.stop()
     foreground_pending = false
     _show_cursor()
     dialog.popup_centered_ratio(0.8)
 
+func _show_list() -> void:
+    if closing or dialog.visible or playlist.visible or error_dialog.visible:
+        return
+    _show_cursor()
+    click_timer.stop()
+    foreground_pending = false
+    playlist.show_list()
+
 func _files_dropped(paths: PackedStringArray) -> void:
-    if not paths.is_empty():
-        open_movie(paths[0])
+    if closing:
+        return
+    var first := ""
+    for path in paths:
+        var source := ""
+        if not Playlist.network(path) and path.get_extension().to_lower() in ["m3u", "m3u8"]:
+            var file := FileAccess.open(path, FileAccess.READ)
+            if file and file.get_length() <= Playlist.LIMIT:
+                source = playlist.import_list(file.get_as_text(), path)
+        elif not path.is_empty():
+            source = playlist.add(path)
+        if first.is_empty():
+            first = source
+    if not first.is_empty():
+        _play_entry(first)
+    elif not paths.is_empty():
+        _command("リストを読み込めませんでした")
 
 func open_movie(path: String) -> void:
+    _files_dropped(PackedStringArray([path]))
+
+func _set_live(enabled: bool) -> void:
+    live = enabled
+    seek_slider.visible = not live
+    for button in navigation:
+        var seconds: int = button.get_meta("seconds")
+        button.text = ("次の局" if seconds > 0 else "前の局") if live else "%+d秒" % seconds
+
+func _play_entry(path: String) -> void:
     if closing or path.is_empty():
         return
     dialog.hide()
@@ -517,8 +572,15 @@ func open_movie(path: String) -> void:
     progress_panel.hide()
     dragging_seek = false
     dragging_volume = false
+    playlist.hide()
     movie_path = path
-    get_window().title = "turnTVPlayer — " + path.get_file()
+    playlist.current = path
+    playlist.last = path
+    playlist.save()
+    _set_live(Playlist.channel(path))
+    get_window().title = "turnTVPlayer — " + playlist.names[path]
+    if live:
+        _command(playlist.names[path])
     duration = 0.0
     dropped_fields = 0
     _start_decoder(0.0, false, true)
@@ -527,6 +589,8 @@ func _start_decoder(target: float, remain_paused: bool, foreground_on_start := f
     if closing:
         return
     _stop_decoder()
+    if live:
+        target = 0.0
     foreground_pending = foreground_on_start
     seek_origin = target
     position_seconds = target
@@ -624,6 +688,9 @@ func stop_movie() -> void:
 func toggle_pause() -> void:
     click_timer.stop()
     if movie_path == "":
+        if playlist.names.has(playlist.last):
+            _play_entry(playlist.last)
+            return
         enter_select_mode()
         return
     if decoder_pid < 0:
@@ -657,6 +724,9 @@ func _toggle_mute() -> void:
 
 func _seek_by(seconds: int) -> void:
     if movie_path.is_empty():
+        return
+    if live:
+        playlist.step(1 if seconds > 0 else -1, true)
         return
     _command(("%d秒進む" if seconds > 0 else "%d秒戻る") % absi(seconds))
     seek_to(position_seconds + seconds)
@@ -756,7 +826,7 @@ func _process(delta: float) -> void:
             _show_video(due, preceding)
             if foreground_pending:
                 foreground_pending = false
-                _command("再生")
+                _command(playlist.names[movie_path] if live else "再生")
                 _raise_after_draw(decoder_pid)
         if has_audio and not audio_finished and eof and queued_audio == 0 and audio_playback != null:
             if audio_capacity - audio_playback.get_frames_available() == 0:
@@ -783,12 +853,12 @@ func _process(delta: float) -> void:
     if not dragging_seek:
         seek_slider.set_value_no_signal(position_seconds)
     _update_overlays()
-    time_label.text = "%s / %s" % [_time_text(position_seconds), _time_text(duration)]
+    time_label.text = "LIVE" if live else "%s / %s" % [_time_text(position_seconds), _time_text(duration)]
 
 func _raise_after_draw(pid: int) -> void:
     # The drag source may reclaim focus until drop handling has returned.
     await RenderingServer.frame_post_draw
-    if not closing and not dialog.visible and not error_dialog.visible and decoder_pid == pid and not paused and not buffering:
+    if not closing and not dialog.visible and not playlist.visible and not error_dialog.visible and decoder_pid == pid and not paused and not buffering:
         DisplayServer.window_move_to_foreground(get_window().get_window_id())
 
 func _receive() -> void:
@@ -869,7 +939,7 @@ func _message(header: Dictionary, data: PackedByteArray) -> void:
         return
     match header.get("type", ""):
         "info":
-            duration = float(header.duration)
+            duration = 0.0 if live else float(header.duration)
             fps = float(header.fps)
             has_audio = bool(header.audio)
             print("turnTVPlayer decoder: video=", header.get("video_codec", "unknown"),
@@ -938,7 +1008,7 @@ func _show_video(packet: Dictionary, preceding: Dictionary = {}) -> void:
     var mode_text := "420i / %.2f fields/s" % (fps * 2.0) if current_field >= 0 else "420p / %.2f fps" % fps
     if packet.get("deinterlaced", false):
         mode_text = "420p / %.2f fps（解除）" % (fps * 2.0)
-    status_label.text = "%s — %s / 中央4:3" % [movie_path.get_file(), mode_text]
+    status_label.text = "%s — %s / 中央4:3" % [playlist.names[movie_path], mode_text]
     var refresh := DisplayServer.screen_get_refresh_rate(get_window().current_screen)
     if current_field >= 0 and refresh > 0 and refresh + 0.1 < fps * 2.0:
         status_label.text += " / ディスプレイのリフレッシュレートが不足"
@@ -1033,13 +1103,19 @@ func _input(event: InputEvent) -> void:
         return
     if event is InputEventMouseMotion and event.relative != Vector2.ZERO:
         _show_cursor()
-        if duration > 0 and tv_display.get_global_rect().has_point(event.position):
+        if (live or duration > 0) and tv_display.get_global_rect().has_point(event.position):
             progress_panel.show()
     if not event is InputEventKey or not event.pressed or event.alt_pressed or event.meta_pressed:
         return
-    if dialog.visible or error_dialog.visible:
+    if dialog.visible or playlist.visible or error_dialog.visible:
         return
     match event.keycode:
+        KEY_F9:
+            if not event.echo:
+                _show_list()
+        KEY_PAGEUP, KEY_PAGEDOWN:
+            if not event.echo:
+                playlist.step(1 if event.keycode == KEY_PAGEDOWN else -1, false)
         KEY_UP, KEY_DOWN:
             if event.ctrl_pressed or event.shift_pressed:
                 return
@@ -1061,7 +1137,7 @@ func _toggle_settings() -> void:
     _command("映像調整" if param_panel.visible else "映像調整を閉じる")
 
 func _unhandled_input(event: InputEvent) -> void:
-    if closing or dialog.visible or error_dialog.visible:
+    if closing or dialog.visible or playlist.visible or error_dialog.visible:
         return
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
         if not tv_display.get_global_rect().has_point(event.position):
@@ -1101,7 +1177,10 @@ func _fail(message: String) -> void:
     _update_play_button()
     status_label.text = "再生できません: " + message
     error_dialog.dialog_text = message
-    if not dialog.visible:
+    if live:
+        _command("受信できません  " + playlist.names[movie_path])
+        return
+    if not dialog.visible and not playlist.visible:
         error_dialog.popup_centered(Vector2i(600, 160))
     push_error(message)
 
@@ -1166,6 +1245,7 @@ func _quit_app() -> void:
     if closing:
         return
     closing = true
+    playlist.hide()
     dialog.hide()
     error_dialog.hide()
     _save_settings()
