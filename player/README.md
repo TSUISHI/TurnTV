@@ -7,13 +7,13 @@ Starting with v1.2.2, TurnTVPlayer uses Japanese on systems with Japanese as the
 
 TurnTVPlayer v1.2.2以降は、OSの表示言語が日本語なら日本語、それ以外なら英語で表示します。チャンネル名やファイル名は元の表記のままです。
 
-## IPTV / Playlists (v1.2.1+)
+## IPTV / Playlists (v1.2.2+)
 
 Press **F9** or choose **Playlist / IPTV**. Paste an HTTP(S) stream URL and choose **Play URL** to play it. For a channel list URL choose **Fetch M3U**, then double-click a station. You can also drop a UTF-8 M3U or M3U8 file onto the player.
 
 **Left / Right** tunes the previous or next station while watching IPTV. The channel name flashes in the upper left. **Page Up / Page Down** navigates the full playlist, including local files. Order, names and URLs are saved locally in plain text. Press Play after restarting to return to the last selection.
 
-## IPTVとプレイリスト（v1.2.1）
+## IPTVとプレイリスト（v1.2.2）
 
 1. **F9** または「リスト / IPTV」で一覧を開きます。全画面ではマウスを動かして「リスト」を押します。
 2. HTTP(S) の配信URLは「URLを再生」、チャンネル一覧のURLは「M3U取得」で追加します。取得後は局をダブルクリックして再生します。「開く」やドロップでも動画とM3U／M3U8（UTF-8、16 MiBまで）を追加できます。
@@ -26,7 +26,7 @@ HLSの配信マニフェストは1局として扱います。局名にはM3Uの 
 
 ## Windows版ダウンロード
 
-[TurnTVPlayer v1.2.1（Windows x64 ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.1/turnTVPlayer-Windows-x64.zip) ・ [ZIPのSHA-256](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.1/turnTVPlayer-Windows-x64.zip.sha256)
+[TurnTVPlayer v1.2.2（Windows x64 ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) ・ [ZIPのSHA-256](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip.sha256)
 
 **旧版（IPTV対応前）**　[v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) ・ [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) ・ [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
 
