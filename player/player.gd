@@ -267,7 +267,7 @@ func _build_extra_options(vbox: VBoxContainer) -> void:
     param_controls.interlace_dim.tooltip_text = UI.text("0で消灯、1で現在のフィールドと同じ明るさ。420i表示時のみ有効です。")
 
 func _build_param_row(vbox: VBoxContainer, definition: Dictionary) -> void:
-    if definition["name"] in ["capture_interval", "canvas_width", "canvas_height", "interlace_enabled", "interlace_bob_px", "interlace_dim"]:
+    if definition["name"] in ["capture_interval", "canvas_width", "canvas_height", "interlace_enabled", "interlace_bob_px", "interlace_dim", "follow_window"]:
         return
     super._build_param_row(vbox, definition)
     if definition["name"] == "bezel_enabled":
@@ -275,7 +275,7 @@ func _build_param_row(vbox: VBoxContainer, definition: Dictionary) -> void:
             "min": 0.0, "max": 1.0, "step": 0.01})
 
 func _apply_param(param_name: String, value) -> void:
-    if param_name in ["capture_interval", "canvas_width", "canvas_height", "interlace_enabled", "interlace_bob_px"]:
+    if param_name in ["capture_interval", "canvas_width", "canvas_height", "interlace_enabled", "interlace_bob_px", "follow_window"]:
         return
     if param_name == "reflection_amount":
         param_values.reflection_amount = clampf(float(value), 0.0, 1.0)

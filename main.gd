@@ -22,6 +22,7 @@ const CLICK_MOVE_THRESHOLD: float = 6.0   # クリックとドラッグを区別
 const MIN_WINDOW_SIZE: Vector2i = Vector2i(240, 180)  # TVウィンドウの最小サイズです。
 const SELECT_CAPTURE_WAIT: float = 0.35   # 最小化からスクリーンショットまでの待ち時間[秒]です。
 const TOP_BAR_HEIGHT: float = 28.0        # TVモード上部の移動用グラブバーの高さ[px]です。
+const WindowTracker = preload("res://window_tracker.gd")  # 選択範囲をアプリのウィンドウへ追従させる補助です。
 
 const TARGET_SIGNAL: int = 0   # パラメータ適用先: Stage1（NTSC信号）です。
 const TARGET_DISPLAY: int = 1  # パラメータ適用先: Stage2（CRT表示）です。
@@ -84,6 +85,7 @@ const PARAM_DEFS: Array = [
     {"section": "アプリ設定"},
     {"name": "bezel_enabled", "label": "ベゼル表示（映り込み）", "def": false, "target": TARGET_APP, "type": "bool"},
     {"name": "always_on_top", "label": "常に最前面", "def": true, "target": TARGET_APP, "type": "bool"},
+    {"name": "follow_window", "label": "映す範囲をウィンドウに追従", "def": true, "target": TARGET_APP, "type": "bool"},
     {"name": "capture_interval", "label": "キャプチャ間隔[フレーム]", "min": 1, "max": 30, "step": 1, "def": 3, "target": TARGET_APP, "type": "int"},
     {"name": "canvas_width", "label": "NTSCキャンバス幅", "min": 160, "max": 720, "step": 2, "def": 320, "target": TARGET_APP, "type": "int"},
     {"name": "canvas_height", "label": "NTSCキャンバス高さ", "min": 120, "max": 540, "step": 2, "def": 240, "target": TARGET_APP, "type": "int"},
@@ -146,6 +148,12 @@ var debug_shot_done: bool = false           # デバッグ用スクリーンシ�
 var debug_dump_done: bool = false           # デバッグ用キャプチャ生画像を保存済みかです。
 var frozen_size: Vector2i = Vector2i.ZERO   # 静止スクリーンショットの実ピクセルサイズです。
 var select_screen_origin: Vector2i = Vector2i.ZERO  # 選択対象スクリーン左上のデスクトップ絶対座標です。
+var tracker = null                          # ウィンドウ追従の補助（Windowsのみ。起動できなければnull）です。
+var follow_pick_pending: bool = false       # 選択範囲の下のウィンドウを問い合わせ中かです。
+var follow_hwnd: int = 0                    # 追従中のウィンドウ（0なら追従なし）です。
+var follow_window_rect: Rect2i = Rect2i()   # 追従中のウィンドウの最後の枠です。
+var follow_offset: Vector2i = Vector2i.ZERO # ウィンドウ左上から選択矩形左上までの差です。
+var follow_seq: int = -1                    # 処理済みの問い合わせ番号です。
 
 # ── ノード・リソース参照 ──────────────────────────────────────────────────────
 var frozen_texture: ImageTexture = null     # 選択モード用の静止スクリーンショットです。
@@ -187,6 +195,9 @@ func _ready() -> void:
     _build_close_button()
     _build_param_panel()
     _load_settings()
+    tracker = WindowTracker.new()
+    if not tracker.start():
+        tracker = null
     _apply_all_params()
     win.size_changed.connect(_on_window_size_changed)
     # 保存済み矩形があればTVモード、無ければ矩形選択モードから開始します。
@@ -261,6 +272,11 @@ func _apply_param(param_name: String, value) -> void:
             capture_interval = int(value)
         elif param_name == "always_on_top":
             get_window().always_on_top = bool(value)
+        elif param_name == "follow_window":
+            if bool(value) and mode == Mode.TV:
+                _start_window_follow()
+            else:
+                _stop_window_follow()
         elif param_name == "canvas_width":
             _set_canvas_size(Vector2i(int(value), canvas_size.y))
         elif param_name == "canvas_height":
@@ -539,6 +555,7 @@ func enter_select_mode() -> void:
         tv_window_pos = win.position
         tv_window_size = win.size
     mode = Mode.SELECT
+    _stop_window_follow()
     select_ready = false
     selecting = false
     param_panel.visible = false
@@ -622,12 +639,24 @@ func enter_tv_mode(from_selection: bool) -> void:
         win.position = tv_window_pos
     _update_tv_layout()
     queue_redraw()
+    _start_window_follow()
 
 
 # アプリを終了します（設定保存つき）。
 func _quit_app() -> void:
     _save_settings()
+    _shutdown_tracker()
     get_tree().quit()
+
+
+func _exit_tree() -> void:
+    _shutdown_tracker()
+
+
+func _shutdown_tracker() -> void:
+    if tracker != null:
+        tracker.stop()
+        tracker = null
 
 
 # Alt+F4等のOS経由の終了要求でも設定を保存します（保存漏れ対策）。
@@ -647,6 +676,8 @@ func _process(delta: float) -> void:
     signal_material.set_shader_parameter("frame_count", frame_floor)
     display_material.set_shader_parameter("frame_count", frame_floor)
     # TVモード中は指定間隔でライブキャプチャを更新します。
+    if mode == Mode.TV:
+        _update_window_follow()
     if mode == Mode.TV and capture_rect.size.x >= MIN_SELECT_SIZE:
         capture_frame_accum += 1
         if capture_frame_accum >= capture_interval:
@@ -873,6 +904,76 @@ func _drag_capture_rect(mouse_pos: Vector2) -> void:
     var s_size: Vector2i = DisplayServer.screen_get_size(capture_screen)
     new_pos = new_pos.clamp(s_origin, s_origin + s_size - capture_rect.size)
     capture_rect.position = new_pos
+    # 追従中は、ウィンドウ内のどこを映すかを付け替えます。
+    if follow_hwnd != 0:
+        follow_offset = capture_rect.position - follow_window_rect.position
+
+
+# ═══ ウィンドウ追従 ═══════════════════════════════════════════════════════════
+
+# 選択矩形の中心にあるアプリのウィンドウを調べ、見つかればその移動に追従させます。
+# デスクトップの壁紙やタスクバーの上では追従しません。
+func _start_window_follow() -> void:
+    _stop_window_follow()
+    if tracker == null or not bool(param_values.get("follow_window", true)):
+        return
+    if capture_rect.size.x < MIN_SELECT_SIZE or capture_rect.size.y < MIN_SELECT_SIZE:
+        return
+    var self_hwnd: int = DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE)
+    tracker.request_pick(capture_rect.get_center(), self_hwnd)
+    follow_pick_pending = true
+
+
+func _stop_window_follow() -> void:
+    follow_pick_pending = false
+    follow_hwnd = 0
+    follow_seq = -1
+    if tracker != null:
+        tracker.track(0)
+
+
+# 毎フレーム呼ばれ、追従先のウィンドウが動いていれば選択矩形を同じだけ動かします。
+func _update_window_follow() -> void:
+    if tracker == null:
+        return
+    if follow_pick_pending:
+        var picked = tracker.take_pick_result()
+        if picked == null:
+            return
+        follow_pick_pending = false
+        if picked.is_empty():
+            return
+        follow_hwnd = int(picked["hwnd"])
+        follow_window_rect = picked["rect"]
+        follow_offset = capture_rect.position - follow_window_rect.position
+        tracker.track(follow_hwnd)
+        return
+    if follow_hwnd == 0:
+        return
+    var latest: Dictionary = tracker.latest()
+    if int(latest["seq"]) == follow_seq:
+        return
+    follow_seq = int(latest["seq"])
+    var state: String = latest["state"]
+    if state == "GONE":
+        # ウィンドウが閉じられたら、画面上の同じ位置を映し続けます。
+        _stop_window_follow()
+    elif state == "RECT":
+        var window_rect: Rect2i = latest["rect"]
+        if window_rect.position == follow_window_rect.position:
+            follow_window_rect = window_rect
+            return
+        follow_window_rect = window_rect
+        if dragging_rect:
+            follow_offset = capture_rect.position - follow_window_rect.position
+            return
+        capture_rect.position = follow_window_rect.position + follow_offset
+        # 別のモニターへ移ったら、以後の矩形ドラッグの範囲もそのモニターにします。
+        var center: Vector2i = capture_rect.get_center()
+        for s in DisplayServer.get_screen_count():
+            if Rect2i(DisplayServer.screen_get_position(s), DisplayServer.screen_get_size(s)).has_point(center):
+                capture_screen = s
+                break
 
 
 # 指定位置がウィンドウ外周のどのリサイズ縁かを返します（-1=縁ではない）。
