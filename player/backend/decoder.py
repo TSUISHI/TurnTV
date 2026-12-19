@@ -244,6 +244,21 @@ def events(path, position=0.0, mode="auto", deinterlace=False):
         yield "eof", b"", {}
 
 
+def stream_movie(sock, args):
+    import av
+    try:
+        for kind, payload, metadata in events(args.path, max(0, args.position), args.field_order, args.deinterlace):
+            send(sock, kind, payload, **metadata)
+    except av.error.InvalidDataError:
+        # Do not expose the full local path in the player's error dialog.
+        send(sock, "error", message=f"動画データを読み取れません。形式または破損を確認してください。\n"
+             f"Invalid or unsupported media: {args.path.name}")
+    except ConnectionError:
+        raise
+    except Exception as exc:
+        send(sock, "error", message=f"{type(exc).__name__}: {exc}")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, required=True)
@@ -256,14 +271,12 @@ def main():
     with socket.create_connection(("127.0.0.1", args.port), timeout=10) as sock:
         sock.settimeout(None)
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        send(sock, "hello", token=args.token)
         try:
-            for kind, payload, metadata in events(args.path, max(0, args.position), args.field_order, args.deinterlace):
-                send(sock, kind, payload, **metadata)
-        except (BrokenPipeError, ConnectionResetError):
+            send(sock, "hello", token=args.token)
+            stream_movie(sock, args)
+        except ConnectionError:
+            # Stop, seek and quit can disconnect even while sending an error.
             return
-        except Exception as exc:
-            send(sock, "error", message=f"{type(exc).__name__}: {exc}")
 
 
 if __name__ == "__main__":

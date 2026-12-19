@@ -59,7 +59,8 @@ def main():
             'res://player/native/bin/turntv.gdextension\n', encoding='utf-8')
         config = (repo / 'project.godot').read_text(encoding='utf-8')
         config = config.replace('config/name="turnTV"', 'config/name="turnTVPlayer"')
-        config = config.replace('config/version="1.0.1"', 'config/version="0.1.0"')
+        config = config.replace('config/version="1.0.1"', 'config/version="0.1.1"')
+        config = config.replace('window/size/always_on_top=true', 'window/size/always_on_top=false')
         config = config.replace('run/main_scene="res://main.tscn"',
                                 'run/main_scene="res://player/player.tscn"')
         (project / 'project.godot').write_text(config, encoding='utf-8')
@@ -78,8 +79,8 @@ texture_format/s3tc_bptc=true
 texture_format/etc2_astc=false
 application/product_name="turnTVPlayer"
 application/file_description="420-line 4:3 CRT video player"
-application/file_version="0.1.0.0"
-application/product_version="0.1.0.0"
+application/file_version="0.1.1.0"
+application/product_version="0.1.1.0"
 ''', encoding='utf-8')
         run(args.godot, '--headless', '--import', '--path', project)
         run(args.godot, '--headless', '--path', project, '--export-release',

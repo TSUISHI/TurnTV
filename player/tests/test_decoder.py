@@ -7,6 +7,7 @@ import socket
 import struct
 import subprocess
 import tempfile
+from types import SimpleNamespace
 import unittest
 
 import av
@@ -117,6 +118,21 @@ class DecoderTests(unittest.TestCase):
         frames = [h for k, _, h in decoder.events(self.progressive, deinterlace=True) if k == 'video']
         self.assertEqual(len(frames), 25)
         self.assertFalse(any(h['deinterlaced'] for h in frames))
+
+    def test_invalid_input_does_not_disclose_directory(self):
+        import json
+        path = self.root / "broken.mp4"
+        path.write_bytes(b"invalid data")
+        args = SimpleNamespace(path=path, position=0, field_order="auto", deinterlace=False)
+        left, right = socket.socketpair()
+        with left, right:
+            decoder.stream_movie(left, args)
+            size = struct.unpack("<I", right.recv(4))[0]
+            header = json.loads(right.recv(size))
+            self.assertEqual(header["type"], "error")
+            self.assertIn(path.name, header["message"])
+            self.assertNotIn(str(self.root), header["message"])
+            self.assertNotIn("InvalidDataError", header["message"])
 
     def test_length_prefixed_wire(self):
         left, right = socket.socketpair()

@@ -28,6 +28,7 @@ var eof := false
 var paused := true
 var buffering := false
 var foreground_pending := false
+var closing := false
 var has_audio := false
 var audio_finished := false
 var movie_path := ""
@@ -108,13 +109,19 @@ func _startup_file() -> String:
         if not args.is_empty() and args[0].begins_with("-"):
             return ""
     for arg in args:
+        if OS.get_name() == "Windows":
+            arg = arg.replace("\\", "/")
         if not arg.begins_with("-") and FileAccess.file_exists(arg):
             return ProjectSettings.globalize_path(arg) if not arg.is_absolute_path() else arg
     return ""
 
 func _external_open(path: String) -> void:
+    if closing:
+        return
     if get_window().mode == Window.MODE_MINIMIZED:
         get_window().mode = Window.MODE_WINDOWED
+    if path.is_empty() and dialog.visible:
+        return
     if path.is_empty():
         DisplayServer.window_move_to_foreground(get_window().get_window_id())
     else:
@@ -177,6 +184,7 @@ func _ready() -> void:
     get_window().size_changed.connect(_update_tv_layout)
     get_window().files_dropped.connect(_files_dropped)
     get_window().focus_exited.connect(_show_cursor)
+    get_tree().auto_accept_quit = false
     get_window().close_requested.connect(_quit_app)
     if not initial_file.is_empty():
         call_deferred("open_movie", initial_file)
@@ -461,10 +469,16 @@ func _build_player_ui() -> void:
     dialog = FileDialog.new()
     dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
     dialog.access = FileDialog.ACCESS_FILESYSTEM
-    dialog.use_native_dialog = true
+    # An embedded modal stays above the video, including in topmost/fullscreen mode.
+    dialog.use_native_dialog = false
+    dialog.transient = true
+    dialog.exclusive = true
     dialog.filters = PackedStringArray(["*.mp4,*.mkv,*.avi,*.mov,*.webm,*.mpg,*.mpeg,*.m2ts,*.mts,*.ts,*.vob,*.ogv,*.wmv,*.m4v,*.flv;動画", "*;すべてのファイル"])
     dialog.file_selected.connect(open_movie)
     add_child(dialog)
+    var movies := OS.get_system_dir(OS.SYSTEM_DIR_MOVIES)
+    if not movies.is_empty() and DirAccess.dir_exists_absolute(movies):
+        dialog.current_dir = movies
     error_dialog = AcceptDialog.new()
     error_dialog.title = "turnTVPlayer"
     add_child(error_dialog)
@@ -474,6 +488,10 @@ func _build_player_ui() -> void:
     param_panel.offset_bottom = -100
 
 func enter_select_mode() -> void:
+    if closing or dialog.visible or error_dialog.visible:
+        return
+    click_timer.stop()
+    foreground_pending = false
     _show_cursor()
     dialog.popup_centered_ratio(0.8)
 
@@ -482,6 +500,9 @@ func _files_dropped(paths: PackedStringArray) -> void:
         open_movie(paths[0])
 
 func open_movie(path: String) -> void:
+    if closing or path.is_empty():
+        return
+    dialog.hide()
     error_dialog.hide()
     progress_panel.hide()
     dragging_seek = false
@@ -493,6 +514,8 @@ func open_movie(path: String) -> void:
     _start_decoder(0.0, false, true)
 
 func _start_decoder(target: float, remain_paused: bool, foreground_on_start := false) -> void:
+    if closing:
+        return
     _stop_decoder()
     foreground_pending = foreground_on_start
     seek_origin = target
@@ -653,6 +676,8 @@ func _clock() -> float:
     return clock_origin + _now() - clock_started
 
 func _process(delta: float) -> void:
+    if closing:
+        return
     instance.poll(_external_open)
     _remember_window()
     _receive()
@@ -711,7 +736,7 @@ func _process(delta: float) -> void:
 func _raise_after_draw(pid: int) -> void:
     # The drag source may reclaim focus until drop handling has returned.
     await RenderingServer.frame_post_draw
-    if decoder_pid == pid and not paused and not buffering:
+    if not closing and not dialog.visible and not error_dialog.visible and decoder_pid == pid and not paused and not buffering:
         DisplayServer.window_move_to_foreground(get_window().get_window_id())
 
 func _receive() -> void:
@@ -944,7 +969,7 @@ func _draw() -> void:
     draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
 
 func _input(event: InputEvent) -> void:
-    if progress_panel == null:
+    if closing or progress_panel == null:
         return
     if event is InputEventMouseMotion and event.relative != Vector2.ZERO:
         _show_cursor()
@@ -976,6 +1001,8 @@ func _toggle_settings() -> void:
     _command("映像調整" if param_panel.visible else "映像調整を閉じる")
 
 func _unhandled_input(event: InputEvent) -> void:
+    if closing or dialog.visible or error_dialog.visible:
+        return
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
         if not tv_display.get_global_rect().has_point(event.position):
             return
@@ -1006,13 +1033,16 @@ func _unhandled_input(event: InputEvent) -> void:
         KEY_M: _toggle_mute()
 
 func _fail(message: String) -> void:
+    if closing:
+        return
     _stop_decoder()
     buffering = false
     paused = true
     _update_play_button()
     status_label.text = "再生できません: " + message
     error_dialog.dialog_text = message
-    error_dialog.popup_centered(Vector2i(600, 160))
+    if not dialog.visible:
+        error_dialog.popup_centered(Vector2i(600, 160))
     push_error(message)
 
 func _remember_window() -> void:
@@ -1073,10 +1103,20 @@ func _load_settings() -> void:
         _restore_position(Vector2i(int(position_array[0]), int(position_array[1])))
 
 func _quit_app() -> void:
+    if closing:
+        return
+    closing = true
+    dialog.hide()
+    error_dialog.hide()
     _save_settings()
+    var drain_audio := audio_playback != null
     _stop_decoder()
+    if drain_audio:
+        # Let the audio mixer release the stopped stream before engine teardown.
+        await get_tree().create_timer(0.1).timeout
     get_tree().quit()
 
 func _exit_tree() -> void:
+    closing = true
     _show_cursor()
     _stop_decoder()
