@@ -10,6 +10,7 @@ const MAX_VIDEO_QUEUE := 12
 const MAX_AUDIO_QUEUE := 24000
 
 @export_storage var bezel_png: PackedByteArray
+var instance := preload("res://player/single_instance.gd").new()
 var receiver: RefCounted
 var server := TCPServer.new()
 var peer: StreamPeerTCP
@@ -36,7 +37,7 @@ var clock_started := 0.0
 var clock_origin := 0.0
 var last_video_pts := 0.0
 var fps := 30.0
-var field_select := OptionButton.new()
+var field_select: OptionButton
 var field_order: String:
     get:
         return FIELD_ORDERS[maxi(0, field_select.selected)]
@@ -54,9 +55,9 @@ var submitted_audio := 0
 var audio_write_time := 0.0
 var user_preset_button: Button
 var save_preset_button: Button
-var click_timer := Timer.new()
-var screen_check := CheckBox.new()
-var deinterlace_check := CheckBox.new()
+var click_timer: Timer
+var screen_check: CheckBox
+var deinterlace_check: CheckBox
 var previous_window_mode := Window.MODE_WINDOWED
 var windowed_position := Vector2i.ZERO
 var windowed_size := Vector2i(840, 730)
@@ -65,6 +66,17 @@ var bottom: VBoxContainer
 var toolbar: HBoxContainer
 var transport: HBoxContainer
 var seek_slider: HSlider
+var progress_panel: PanelContainer
+var progress_time: Label
+var overlay_controls: HBoxContainer
+var overlay_play: Button
+var overlay_volume: HSlider
+var overlay_mute: Button
+var overlay_percent: Label
+var dragging_volume := false
+var progress_until := 0
+var command_label: Label
+var command_until := 0
 var volume_slider: HSlider
 var play_button: Button
 var status_label: Label
@@ -87,7 +99,42 @@ func _init_param_values() -> void:
     param_values.bezel_enabled = true
     param_values.reflection_amount = 0.75
 
+func _startup_file() -> String:
+    var args := OS.get_cmdline_user_args()
+    # Explorer passes the path directly, without the Godot "--" separator.
+    if args.is_empty() and OS.has_feature("template"):
+        args = OS.get_cmdline_args()
+        if not args.is_empty() and args[0].begins_with("-"):
+            return ""
+    for arg in args:
+        if not arg.begins_with("-") and FileAccess.file_exists(arg):
+            return ProjectSettings.globalize_path(arg) if not arg.is_absolute_path() else arg
+    return ""
+
+func _external_open(path: String) -> void:
+    if get_window().mode == Window.MODE_MINIMIZED:
+        get_window().mode = Window.MODE_WINDOWED
+    if path.is_empty():
+        DisplayServer.window_move_to_foreground(get_window().get_window_id())
+    else:
+        open_movie(path)
+
 func _ready() -> void:
+    var initial_file := _startup_file()
+    if not instance.claim():
+        process_mode = Node.PROCESS_MODE_DISABLED
+        var delivered := instance.forward(initial_file)
+        if not delivered:
+            var message := "起動中のプレーヤーに接続できませんでした。"
+            push_error(message)
+            if DisplayServer.get_name() != "headless":
+                OS.alert(message, "turnTVPlayer")
+        get_tree().quit(0 if delivered else 1)
+        return
+    field_select = OptionButton.new()
+    click_timer = Timer.new()
+    screen_check = CheckBox.new()
+    deinterlace_check = CheckBox.new()
     const EXTENSION := "res://player/native/bin/turntv.gdextension"
     if not ClassDB.class_exists("TurnTVReceiver") and FileAccess.file_exists(EXTENSION):
         GDExtensionManager.load_extension(EXTENSION)
@@ -121,6 +168,7 @@ func _ready() -> void:
     click_timer.timeout.connect(toggle_pause)
     add_child(click_timer)
     _load_settings()
+    _sync_volume()
     _remember_window()
     _apply_all_params()
     _sync_param_controls()
@@ -128,10 +176,8 @@ func _ready() -> void:
     get_window().size_changed.connect(_update_tv_layout)
     get_window().files_dropped.connect(_files_dropped)
     get_window().close_requested.connect(_quit_app)
-    for arg in OS.get_cmdline_user_args():
-        if FileAccess.file_exists(arg):
-            call_deferred("open_movie", arg)
-            break
+    if not initial_file.is_empty():
+        call_deferred("open_movie", initial_file)
 
 func _build_preset_actions(row: HBoxContainer, options: VBoxContainer) -> void:
     user_preset_button = _button(row, "ユーザー", _restore_user_preset)
@@ -185,6 +231,7 @@ func _build_extra_options(vbox: VBoxContainer) -> void:
     deinterlace_check.tooltip_text = "各フィールドの欠けたラインを補間し、420pで表示します。"
     deinterlace_check.focus_mode = Control.FOCUS_NONE
     deinterlace_check.toggled.connect(func(_enabled: bool):
+        _command("インターレース解除 ON" if _enabled else "インターレース解除 OFF")
         if decoder_pid > 0:
             seek_to(position_seconds)
     )
@@ -226,6 +273,72 @@ func _button(parent: Node, text_value: String, action: Callable) -> Button:
     parent.add_child(button)
     return button
 
+func _overlay_style() -> StyleBoxFlat:
+    var style := StyleBoxFlat.new()
+    style.bg_color = Color(0.03, 0.04, 0.06, 0.82)
+    style.set_corner_radius_all(6)
+    style.content_margin_left = 12
+    style.content_margin_right = 12
+    style.content_margin_top = 5
+    style.content_margin_bottom = 5
+    return style
+
+func _command(message: String) -> void:
+    command_label.text = message
+    command_label.reset_size()
+    command_label.show()
+    command_until = Time.get_ticks_msec() + 250
+
+func _update_overlays() -> void:
+    var now := Time.get_ticks_msec()
+    if command_label.visible and now >= command_until:
+        command_label.hide()
+    if not progress_panel.visible:
+        return
+    var hovering := progress_panel.get_global_rect().has_point(get_global_mouse_position())
+    if duration <= 0 or (not dragging_volume and not dragging_seek and not hovering and now >= progress_until):
+        progress_panel.hide()
+        return
+    progress_time.text = "%s / %s" % [_time_text(seek_slider.value), _time_text(duration)]
+
+func _build_overlay_controls(stack: VBoxContainer) -> void:
+    overlay_controls = HBoxContainer.new()
+    overlay_controls.alignment = BoxContainer.ALIGNMENT_CENTER
+    overlay_controls.add_theme_constant_override("separation", 8)
+    stack.add_child(overlay_controls)
+    _button(overlay_controls, "−15秒", func(): _seek_by(-15))
+    overlay_play = _button(overlay_controls, "▶", toggle_pause)
+    overlay_play.custom_minimum_size.x = 36
+    _button(overlay_controls, "+15秒", func(): _seek_by(15))
+    overlay_mute = _button(overlay_controls, "消音", _toggle_mute)
+    overlay_volume = HSlider.new()
+    overlay_volume.focus_mode = Control.FOCUS_NONE
+    overlay_volume.max_value = 1.0
+    overlay_volume.step = 0.01
+    overlay_volume.custom_minimum_size.x = 130
+    overlay_volume.value_changed.connect(_set_volume)
+    overlay_volume.drag_started.connect(func(): dragging_volume = true)
+    overlay_volume.drag_ended.connect(func(_changed: bool): dragging_volume = false)
+    overlay_controls.add_child(overlay_volume)
+    overlay_percent = Label.new()
+    overlay_percent.custom_minimum_size.x = 46
+    overlay_percent.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    overlay_controls.add_child(overlay_percent)
+    _button(overlay_controls, "全画面解除", toggle_fullscreen)
+
+func _sync_volume() -> void:
+    audio_player.volume_linear = 0.0 if muted else volume_value
+    volume_slider.set_value_no_signal(volume_value)
+    overlay_volume.set_value_no_signal(volume_value)
+    overlay_mute.text = "解除" if muted else "消音"
+    overlay_percent.text = "%d%%" % roundi(volume_value * 100)
+
+func _set_volume(value: float) -> void:
+    volume_value = clampf(value, 0.0, 1.0)
+    muted = false
+    _sync_volume()
+    _command("音量  " + overlay_percent.text)
+
 func _build_player_ui() -> void:
     toolbar = HBoxContainer.new()
     toolbar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
@@ -236,33 +349,56 @@ func _build_player_ui() -> void:
     _button(toolbar, "開く", enter_select_mode)
     play_button = _button(toolbar, "▶", toggle_pause)
     _button(toolbar, "■", stop_movie)
-    _button(toolbar, "−10秒", func(): seek_to(position_seconds - 10.0))
-    _button(toolbar, "+10秒", func(): seek_to(position_seconds + 10.0))
-    _button(toolbar, "映像調整", func(): param_panel.visible = not param_panel.visible)
+    _button(toolbar, "−10秒", func(): _seek_by(-10))
+    _button(toolbar, "+10秒", func(): _seek_by(10))
+    _button(toolbar, "映像調整", _toggle_settings)
     _button(toolbar, "全画面", toggle_fullscreen)
     modebar = HBoxContainer.new()
     modebar.position = Vector2(8, 42)
     add_child(modebar)
     for item in ["フィールド順: 自動", "上先行 (TFF)", "下先行 (BFF)", "プログレッシブ"]:
         field_select.add_item(item)
+    field_select.focus_mode = Control.FOCUS_NONE
     field_select.item_selected.connect(func(_index: int):
+        _command(field_select.text)
         if movie_path != "":
             seek_to(position_seconds)
     )
     modebar.add_child(field_select)
     var loop_check := CheckBox.new()
     loop_check.text = "リピート"
-    loop_check.toggled.connect(func(on: bool): loop_enabled = on)
+    loop_check.focus_mode = Control.FOCUS_NONE
+    loop_check.toggled.connect(func(on: bool):
+        loop_enabled = on
+        _command("リピート ON" if on else "リピート OFF")
+    )
     modebar.add_child(loop_check)
 
     bottom = VBoxContainer.new()
     bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
     bottom.offset_left = 10
     bottom.offset_right = -10
-    bottom.offset_top = -94
+    bottom.offset_top = -76
     bottom.offset_bottom = -6
     add_child(bottom)
+    progress_panel = PanelContainer.new()
+    progress_panel.add_theme_stylebox_override("panel", _overlay_style())
+    progress_panel.hide()
+    add_child(progress_panel)
+    var stack := VBoxContainer.new()
+    progress_panel.add_child(stack)
+    var row := HBoxContainer.new()
+    stack.add_child(row)
     seek_slider = HSlider.new()
+    seek_slider.focus_mode = Control.FOCUS_NONE
+    seek_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    seek_slider.custom_minimum_size.y = 24
+    seek_slider.scrollable = false
+    var played := StyleBoxFlat.new()
+    played.bg_color = Color(0.94, 0.96, 1.0)
+    played.set_corner_radius_all(3)
+    seek_slider.add_theme_stylebox_override("grabber_area", played)
+    seek_slider.add_theme_stylebox_override("grabber_area_highlight", played)
     seek_slider.min_value = 0.0
     seek_slider.max_value = 1.0
     seek_slider.step = 0.001
@@ -270,29 +406,35 @@ func _build_player_ui() -> void:
     seek_slider.drag_ended.connect(func(changed: bool):
         dragging_seek = false
         if changed:
+            _command("シーク  " + _time_text(seek_slider.value))
             seek_to(seek_slider.value)
     )
-    bottom.add_child(seek_slider)
+    row.add_child(seek_slider)
+    progress_time = Label.new()
+    progress_time.add_theme_font_size_override("font_size", 14)
+    progress_time.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    row.add_child(progress_time)
+    _build_overlay_controls(stack)
+    command_label = Label.new()
+    command_label.add_theme_stylebox_override("normal", _overlay_style())
+    command_label.add_theme_font_size_override("font_size", 20)
+    command_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    command_label.hide()
+    add_child(command_label)
     transport = HBoxContainer.new()
     bottom.add_child(transport)
     time_label = Label.new()
     time_label.text = "00:00 / 00:00"
     transport.add_child(time_label)
-    _button(transport, "消音", func():
-        muted = not muted
-        audio_player.volume_linear = 0.0 if muted else volume_value
-    )
+    _button(transport, "消音", _toggle_mute)
     volume_slider = HSlider.new()
+    volume_slider.focus_mode = Control.FOCUS_NONE
     volume_slider.min_value = 0.0
     volume_slider.max_value = 1.0
     volume_slider.step = 0.01
     volume_slider.value = volume_value
     volume_slider.custom_minimum_size.x = 140
-    volume_slider.value_changed.connect(func(value: float):
-        volume_value = value
-        muted = false
-        audio_player.volume_linear = value
-    )
+    volume_slider.value_changed.connect(_set_volume)
     transport.add_child(volume_slider)
     status_label = Label.new()
     status_label.text = "動画を開くか、ファイルをドロップしてください。560×420 / 中央4:3"
@@ -323,6 +465,10 @@ func _files_dropped(paths: PackedStringArray) -> void:
         open_movie(paths[0])
 
 func open_movie(path: String) -> void:
+    error_dialog.hide()
+    progress_panel.hide()
+    dragging_seek = false
+    dragging_volume = false
     movie_path = path
     get_window().title = "turnTVPlayer — " + path.get_file()
     duration = 0.0
@@ -378,7 +524,8 @@ func _start_decoder(target: float, remain_paused: bool, foreground_on_start := f
 
 func _stop_decoder() -> void:
     foreground_pending = false
-    click_timer.stop()
+    if click_timer != null:
+        click_timer.stop()
     if receiver != null:
         receiver.stop()
     if peer != null:
@@ -401,6 +548,8 @@ func _stop_decoder() -> void:
     audio_playback = null
 
 func stop_movie() -> void:
+    _command("停止")
+    progress_panel.hide()
     _stop_decoder()
     buffering = false
     paused = true
@@ -419,6 +568,7 @@ func toggle_pause() -> void:
     if not paused:
         position_seconds = _clock()
     paused = not paused
+    _command("一時停止" if paused else "再生")
     if audio_playback != null:
         audio_player.stream_paused = paused
     clock_origin = position_seconds
@@ -427,11 +577,24 @@ func toggle_pause() -> void:
 
 func _update_play_button() -> void:
     play_button.text = "▶" if paused else "Ⅱ"
+    overlay_play.text = play_button.text
+
+func _toggle_mute() -> void:
+    muted = not muted
+    _sync_volume()
+    _command("消音" if muted else "消音解除")
+
+func _seek_by(seconds: int) -> void:
+    if movie_path.is_empty():
+        return
+    _command(("%d秒進む" if seconds > 0 else "%d秒戻る") % absi(seconds))
+    seek_to(position_seconds + seconds)
 
 func seek_to(target: float) -> void:
     if movie_path == "":
         return
-    var upper := maxf(duration - 0.001, 0.0) if duration > 0.0 else maxf(target, 0.0)
+    # A timestamp after the final frame yields EOF with no picture.
+    var upper := maxf(duration - 1.0 / fps, 0.0) if duration > 0.0 else maxf(target, 0.0)
     _start_decoder(clampf(target, 0.0, upper), paused)
 
 func _set_screen_only(enabled: bool) -> void:
@@ -445,6 +608,7 @@ func _set_screen_only(enabled: bool) -> void:
     modebar.visible = not enabled
     bottom.visible = not enabled
     win.mode = Window.MODE_FULLSCREEN if enabled else previous_window_mode
+    _command("画面全体表示" if enabled else "画面全体表示を解除")
     _update_tv_layout()
 
 func toggle_fullscreen() -> void:
@@ -454,6 +618,8 @@ func toggle_fullscreen() -> void:
         return
     _remember_window()
     get_window().mode = Window.MODE_WINDOWED if get_window().mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+    _update_tv_layout()
+    _command("全画面" if get_window().mode == Window.MODE_FULLSCREEN else "通常表示")
 
 func _now() -> float:
     return Time.get_ticks_usec() / 1000000.0
@@ -468,6 +634,7 @@ func _clock() -> float:
     return clock_origin + _now() - clock_started
 
 func _process(delta: float) -> void:
+    instance.poll(_external_open)
     _remember_window()
     _receive()
     if buffering:
@@ -497,6 +664,7 @@ func _process(delta: float) -> void:
             _show_video(due, preceding)
             if foreground_pending:
                 foreground_pending = false
+                _command("再生")
                 _raise_after_draw(decoder_pid)
         if has_audio and not audio_finished and eof and queued_audio == 0 and audio_playback != null:
             if audio_capacity - audio_playback.get_frames_available() == 0:
@@ -518,6 +686,7 @@ func _process(delta: float) -> void:
         display_material.set_shader_parameter("frame_count", frame_count)
     if not dragging_seek:
         seek_slider.set_value_no_signal(position_seconds)
+    _update_overlays()
     time_label.text = "%s / %s" % [_time_text(position_seconds), _time_text(duration)]
 
 func _raise_after_draw(pid: int) -> void:
@@ -727,7 +896,7 @@ func _update_tv_layout() -> void:
     if tv_display == null or bezel_rect == null:
         return
     var win_size := Vector2(get_window().size)
-    var view_area := Rect2(Vector2(0, 82), Vector2(win_size.x, maxf(1.0, win_size.y - 182)))
+    var view_area := Rect2(Vector2(0, 82), Vector2(win_size.x, maxf(1.0, win_size.y - 164)))
     if screen_check.button_pressed:
         view_area = Rect2(Vector2.ZERO, win_size)
     var margin := clampf(minf(view_area.size.x, view_area.size.y) * 0.06, 8.0, 160.0) if bool(param_values.get("bezel_enabled", false)) else 0.0
@@ -736,6 +905,13 @@ func _update_tv_layout() -> void:
     var scale_factor := minf(available.x / VIDEO_SIZE.x, available.y / VIDEO_SIZE.y)
     tv_display.size = Vector2(VIDEO_SIZE) * scale_factor
     tv_display.position = view_area.position + (view_area.size - tv_display.size) * 0.5
+    if progress_panel != null:
+        overlay_controls.visible = screen_check.button_pressed or get_window().mode == Window.MODE_FULLSCREEN
+        var bar_height := 74.0 if overlay_controls.visible else 36.0
+        var bar_width := minf(1100, tv_display.size.x - 24)
+        progress_panel.size = Vector2(bar_width, bar_height)
+        progress_panel.position = tv_display.position + Vector2((tv_display.size.x - bar_width) * 0.5, tv_display.size.y - bar_height - 12)
+        command_label.position = tv_display.position + Vector2(12, 12)
     capture_view.size = Vector2(VIDEO_SIZE)
     capture_view.position = Vector2.ZERO
     capture_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -747,6 +923,37 @@ func _update_tv_layout() -> void:
 
 func _draw() -> void:
     draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
+
+func _input(event: InputEvent) -> void:
+    if progress_panel == null:
+        return
+    if event is InputEventMouseMotion and duration > 0 and event.relative != Vector2.ZERO:
+        if tv_display.get_global_rect().has_point(event.position):
+            progress_panel.show()
+            progress_until = Time.get_ticks_msec() + 300
+    if not event is InputEventKey or not event.pressed or event.alt_pressed or event.meta_pressed:
+        return
+    if dialog.visible or error_dialog.visible:
+        return
+    match event.keycode:
+        KEY_UP, KEY_DOWN:
+            if event.ctrl_pressed or event.shift_pressed:
+                return
+            var step := 0.03 if event.keycode == KEY_UP else -0.03
+            _set_volume(volume_value + step)
+        KEY_LEFT, KEY_RIGHT:
+            if not event.echo:
+                var seconds := 60 if event.ctrl_pressed else 15
+                if event.shift_pressed:
+                    seconds = 600 if event.ctrl_pressed else 180
+                _seek_by(seconds if event.keycode == KEY_RIGHT else -seconds)
+        _:
+            return
+    get_viewport().set_input_as_handled()
+
+func _toggle_settings() -> void:
+    param_panel.visible = not param_panel.visible
+    _command("映像調整" if param_panel.visible else "映像調整を閉じる")
 
 func _unhandled_input(event: InputEvent) -> void:
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
@@ -762,13 +969,11 @@ func _unhandled_input(event: InputEvent) -> void:
             click_timer.start()
         return
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
-        param_panel.visible = not param_panel.visible
+        _toggle_settings()
     if not event is InputEventKey or not event.pressed or event.echo:
         return
     match event.keycode:
         KEY_SPACE: toggle_pause()
-        KEY_LEFT: seek_to(position_seconds - 5.0)
-        KEY_RIGHT: seek_to(position_seconds + 5.0)
         KEY_F11: toggle_fullscreen()
         KEY_ESCAPE:
             if screen_check.button_pressed or get_window().mode == Window.MODE_FULLSCREEN:
@@ -778,9 +983,7 @@ func _unhandled_input(event: InputEvent) -> void:
         KEY_O:
             if event.ctrl_pressed:
                 enter_select_mode()
-        KEY_M:
-            muted = not muted
-            audio_player.volume_linear = 0.0 if muted else volume_value
+        KEY_M: _toggle_mute()
 
 func _fail(message: String) -> void:
     _stop_decoder()
@@ -813,6 +1016,8 @@ func _restore_position(saved: Vector2i) -> void:
         win.position = area.position + ((area.size - win.size).max(Vector2i.ZERO) / 2).max(decoration)
 
 func _save_settings() -> void:
+    if not instance.server.is_listening():
+        return
     var file := FileAccess.open(PLAYER_SETTINGS, FileAccess.WRITE)
     if file:
         _remember_window()
@@ -840,7 +1045,6 @@ func _load_settings() -> void:
             if values.has(name_value):
                 param_values[name_value] = values[name_value]
     volume_value = clampf(float(parsed.get("volume", 0.8)), 0, 1)
-    volume_slider.set_value_no_signal(volume_value)
     var window_size = parsed.get("window_size", [])
     if window_size is Array and window_size.size() == 2:
         get_window().size = Vector2i(maxi(640, int(window_size[0])), maxi(680, int(window_size[1])))
