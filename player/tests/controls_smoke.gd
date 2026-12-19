@@ -83,17 +83,23 @@ func run() -> void:
         press(KEY_UP)
         await create_timer(0.08).timeout
         check(player.progress_panel.visible and player.command_label.visible, "missing overlays")
+        check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "motion restores cursor")
         if OS.get_environment("TURNTV_TEST_SCREENSHOTS") == "1":
             await RenderingServer.frame_post_draw
             root.get_texture().get_image().save_png("res://build/progress_%s.png" % fullscreen)
-        await create_timer(0.4).timeout
+        # Live mouse movement during the test can extend the shared timeout.
+        var deadline := Time.get_ticks_msec() + 3000
+        while player.progress_panel.visible and Time.get_ticks_msec() < deadline:
+            await process_frame
         check(not player.progress_panel.visible and not player.command_label.visible, "overlays did not hide")
+        check((Input.mouse_mode == Input.MOUSE_MODE_HIDDEN) == fullscreen, "cursor follows fullscreen overlay")
     var motion := InputEventMouseMotion.new()
     motion.position = player.tv_display.get_global_rect().get_center()
     motion.relative = Vector2(4, 0)
     root.push_input(motion, true)
     await create_timer(0.08).timeout
     check(player.overlay_controls.is_visible_in_tree(), "full screen controls")
+    check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "fullscreen cursor did not return")
     click(player.overlay_play)
     check(not player.paused, "overlay play")
     click(player.overlay_play)
@@ -106,6 +112,12 @@ func run() -> void:
     check(player.seek_origin < 400 and player.seek_origin > 300, "overlay seek")
     await wait_for_video()
     check(player.paused, "slider must not toggle playback")
+    player._toggle_settings()
+    await create_timer(0.4).timeout
+    check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "settings need visible cursor")
+    player._toggle_settings()
+    player.toggle_fullscreen()
+    check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "windowed cursor")
     player.stop_movie()
     player.queue_free()
     await create_timer(0.2).timeout

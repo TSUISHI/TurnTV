@@ -1,19 +1,74 @@
-# TurnTV
+# TurnTV & TurnTVPlayer
 
 English | [日本語](README_ja.md)
 
-TurnTV lets you select any rectangular area of the Windows desktop and display it in real time as if it were shown on a CRT television connected through NTSC composite video.
+**TurnTVPlayer** plays local videos with the look of a 4:3 CRT television. Drop in a recording, double-click the picture for borderless playback, and adjust the scanlines, color bleed and reflections on the bezel while you watch.
 
-It is built with Godot 4.6 using the GL Compatibility renderer. Its two-stage CRT shader pipeline—NTSC signal processing followed by CRT display simulation—was ported from a retro game currently in development and expanded with techniques inspired by ShaderGlass and a real-time NTSC-J RF decoder.
+**TurnTV** applies the same NTSC and CRT effects to a live region of your Windows desktop. You can use it to preview pixel art as you draw.
 
-The companion video player **[turnTVPlayer](player/README.md)** adds a fixed 560×420 center-cropped 4:3 raster, timestamped 420-line interlaced fields, audio playback, transport controls, and TurnTV CRT settings and bezel.
+## TurnTVPlayer
 
-## Usage
+![TurnTVPlayer playing a 4:3 video with CRT scanlines and a reflective bezel](docs/images/turnTVPlayersample.png)
 
-1. Start TurnTV. The desktop is dimmed while selection mode is active.
-2. Drag over the area you want to display. The selected region opens in a live NTSC/CRT-style window.
+### Play a video on Windows
 
-### TV window controls
+1. Open [Build turnTVPlayer for Windows](https://github.com/TSUISHI/TurnTV/actions/workflows/turntvplayer-windows.yml). Choose a successful run and download the `turnTVPlayer-Windows-x64` artifact if available.
+2. Extract the entire archive. Keep `turnTVPlayer.exe`, `turntv_decoder.exe` and `turntv.dll` together. The packaged player includes its decoder, so you can run it without installing Python.
+3. Start `turnTVPlayer.exe` and drop a video onto the window, or press **Ctrl+O**. Opening another video through Windows sends it to the running player.
+
+The player uses the first video and audio tracks. Supported formats include MP4, MKV, AVI, MOV, WebM and MPEG, depending on the codecs available in the bundled FFmpeg libraries.
+
+### What happens to the picture?
+
+- **4:3 framing.** The player takes a centered 4:3 crop and scales it to 560 × 420. A 16:9 video loses 12.5% on each side. The player accounts for non-square pixels in DVD and DV footage.
+- **Interlaced motion.** For interlaced recordings, the player separates the fields before scaling. A 29.97 fps recording displays 59.94 fields per second, alternating between two sets of 210 lines. The previous field stays visible at 72% brightness by default. Adjust it from 0% to 100% under **前フィールドの明るさ**.
+- **Progressive playback.** Progressive video uses all 420 lines. For interlaced material, enable **インターレース解除** to reconstruct a full picture for each field with FFmpeg's BWDIF filter. You can override automatic field order with TFF or BFF.
+
+To see every field separately, your display and GPU must keep up with the field rate. The player reports skipped fields in the status area.
+
+### Playback controls
+
+| Input | Action |
+|---|---|
+| Click the picture or press Space | Play or pause |
+| Double-click the picture | Toggle borderless full screen |
+| Move the mouse over the picture | Reveal the seek bar. Click or drag to seek |
+| Right-click | Open or close picture settings (映像調整) |
+| ↑ / ↓ | Raise or lower volume by 3% |
+| M | Mute or unmute |
+| ← / → | Seek backward or forward 15 seconds |
+| Ctrl + ← / → | Seek 60 seconds |
+| Shift + ← / → | Seek 180 seconds |
+| Ctrl + Shift + ← / → | Seek 600 seconds |
+| F11 | Toggle full screen with the main controls visible |
+| Esc | Leave full screen or close picture settings |
+
+In full screen, move the mouse to reveal playback, 15-second skip, mute, volume and exit controls. The bar and pointer hide together after about 0.3 seconds of inactivity. Both stay visible while you use the bar, and the pointer stays visible while picture settings are open. The command name appears in the upper left for about 0.25 seconds.
+
+### Save your favorite picture
+
+Right-click to try **CRT Studio**, **Famicom RF** or **軽量** (Lightweight). Adjust the signal, phosphor mask, glow and bezel reflections, then click **プリセットへ保存** at the bottom of the panel. Select **ユーザー** at the right end of the preset row to restore your saved settings. Trying other presets leaves your favorite intact.
+
+The player remembers the last field order, window position and size when you exit. See the [player guide in Japanese](player/README.md) for more settings, build instructions and tests.
+
+### Run TurnTVPlayer from source
+
+With Godot 4.6 or later and Python 3.11 or later on your PATH, run these commands from the repository root. The Windows x64 native extension receives video and prepares images on a worker thread.
+
+```powershell
+python -m pip install -r player/backend/requirements.txt
+godot --path . player/player.tscn
+```
+
+To rebuild the native extension, install Git and Visual Studio C++ build tools, then run `python -m pip install scons` and `python player/tools/build_windows.py --native-only`.
+
+## TurnTV
+
+### Preview a desktop region
+
+Download [TurnTV v1.0.1 for Windows x64](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.1) and run `TurnTV_v1.0.1.exe`. This standalone executable is the desktop capture app. To run it from source, use `godot --path .`.
+
+When the desktop dims, drag a rectangle around the area you want to watch. The selected region updates live in a separate CRT window.
 
 | Input | Action |
 |---|---|
@@ -21,53 +76,31 @@ The companion video player **[turnTVPlayer](player/README.md)** adds a fixed 560
 | Left drag | Move the captured region |
 | Middle-button drag | Move the window |
 | Drag the window edge | Resize the window |
-| Mouse wheel | Adjust display zoom |
-| Right click | Show or hide the parameter panel |
-| Top-right X / Esc | Save settings and exit |
+| Mouse wheel | Adjust zoom |
+| Right click | Open or close the settings panel |
+| Top-right X or Esc | Save settings and exit |
 
-The parameter panel exposes more than 50 controls, including color bleeding, false color, RF sync instability, tuning error, snow, scanlines, phosphor masks, RGB convergence, and halation. Three presets—`CRT Studio`, `Famicom RF`, and `Lightweight`—can also be applied instantly.
+The reflective bezel is off by default in TurnTV. Enable it under **アプリ設定 → ベゼル表示（映り込み）**. The [English specification](SPEC_TurnTV.md) and [Japanese specification](SPEC_Turn_ja.md) describe desktop capture in detail.
 
-Enable or disable the reflective bezel under **App settings → ベゼル表示（映り込み）** in the right-click menu (off by default). It is saved on exit and preserved when changing video presets. The bezel image and reflection shader were ported from the author's game in development: the rendered CRT image is mirrored along each edge with a 25-tap Gaussian blur, a luminance threshold and outward fading. Corners and the outer rim do not reflect the image.
+<details>
+<summary>Verify TurnTV_v1.0.1.exe with PowerShell</summary>
 
-## CRT/RF upgrade
-
-- [ShaderGlass](https://github.com/mausimus/ShaderGlass) inspired the preset workflow, horizontal sharpness, RGB convergence error, and highlight halation.
-- [famicom-rf-hackrf-decoder](https://github.com/GOROman/famicom-rf-hackrf-decoder) inspired the horizontal-sync PLL residual, RF tuning error, color-burst phase instability, AGC variation, RF snow, and post-demodulation hue and saturation controls.
-- The implementation was written specifically for TurnTV's Godot shaders; source code from the reference projects was not copied verbatim.
-
-## GPU performance and lightweight settings
-
-At a typical 640x480 window size, TurnTV is likely to run even on older integrated graphics. Stage 2 scales with the number of displayed pixels, however, so low-end GPUs may show reduced frame rate or sluggish resizing when a 4K or maximized window is combined with all additional effects.
-
-- Stage 1 runs its 17-tap filter at the default low resolution of 320x240, so its cost is relatively small.
-- Stage 2 adds four texture samples for halation, two for RGB convergence, and two for horizontal sharpness for every displayed pixel.
-- Desktop capture is primarily a CPU-side cost. Increasing the capture interval can reduce CPU usage, but has little effect on the GPU cost of the CRT shaders, which render every frame.
-
-On low-end systems, start with the `Lightweight` preset. It bypasses the Stage 1 17-tap filter and the additional optical samples. For manual tuning, reduce settings in this order:
-
-1. Set `halation_strength` to 0.
-2. Set `convergence_x_px` and `convergence_y_px` to 0.
-3. Set `horizontal_sharpness` to 0.
-4. Reduce the TV window size.
-5. Increase the capture interval only if CPU usage is also high.
-
-Automatic quality adjustment based on GPU performance or frame rate is not currently implemented.
-
-## Download
-
-The current release is **v1.0.1**. Download `TurnTV_v1.0.1.exe` from the [Releases](https://github.com/TSUISHI/TurnTV/releases) page. It is a standalone Windows x86_64 executable with the PCK embedded.
-
-Verify the downloaded file with this SHA-256 hash:
-
-```
-SHA256: 0BA89F0CDB4E17855182D456A1113EDCF2DBE987A16214A767CB7CCA220B66DE
+```powershell
+Get-FileHash TurnTV_v1.0.1.exe -Algorithm SHA256
 ```
 
-PowerShell verification command: `Get-FileHash TurnTV_v1.0.1.exe -Algorithm SHA256`
+The SHA-256 hash below applies only to the desktop capture executable.
 
-## Requirements
+```text
+0BA89F0CDB4E17855182D456A1113EDCF2DBE987A16214A767CB7CCA220B66DE
+```
 
-- Windows; desktop capture uses `DisplayServer.screen_get_image`
-- Godot 4.6 or later when running the project from source
+</details>
 
-See [SPEC_TurnTV.md](SPEC_TurnTV.md) for the full specification and [SPEC_Turn_ja.md](SPEC_Turn_ja.md) for the Japanese version.
+## CRT effects and performance
+
+Both apps use Godot 4.6 with the GL Compatibility renderer. The first shader simulates the NTSC composite signal. The second draws the CRT image at the window's display resolution. The bezel shader reflects the processed image along the four edges, blurring and fading it toward the outer rim.
+
+If playback slows down at high resolutions, try **軽量** (Lightweight). For finer control, reduce halation, RGB convergence and horizontal sharpness, then try a smaller window. In TurnTV, increasing the capture interval can also reduce CPU usage.
+
+The two-stage pipeline and bezel were ported from the author's game in development. [ShaderGlass](https://github.com/mausimus/ShaderGlass) inspired the presets and optical effects. [famicom-rf-hackrf-decoder](https://github.com/GOROman/famicom-rf-hackrf-decoder) informed the simulation of sync instability, tuning error, color burst variation and RF noise. The shaders were implemented for this project in Godot.

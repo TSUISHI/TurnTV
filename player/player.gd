@@ -3,6 +3,7 @@ extends "res://main.gd"
 
 const PLAYER_SETTINGS := "user://turntvplayer_settings.json"
 const USER_PRESET := "user://turntvplayer_preset.cfg"
+const OVERLAY_DELAY_MS := 300
 const FIELD_ORDERS := ["auto", "tff", "bff", "progressive"]
 const VIDEO_SIZE := Vector2i(560, 420)
 const AUDIO_RATE := 48000.0
@@ -175,6 +176,7 @@ func _ready() -> void:
     _update_tv_layout()
     get_window().size_changed.connect(_update_tv_layout)
     get_window().files_dropped.connect(_files_dropped)
+    get_window().focus_exited.connect(_show_cursor)
     get_window().close_requested.connect(_quit_app)
     if not initial_file.is_empty():
         call_deferred("open_movie", initial_file)
@@ -289,17 +291,31 @@ func _command(message: String) -> void:
     command_label.show()
     command_until = Time.get_ticks_msec() + 250
 
+func _show_cursor() -> void:
+    progress_until = Time.get_ticks_msec() + OVERLAY_DELAY_MS
+    if Input.mouse_mode == Input.MOUSE_MODE_HIDDEN:
+        Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
 func _update_overlays() -> void:
     var now := Time.get_ticks_msec()
     if command_label.visible and now >= command_until:
         command_label.hide()
-    if not progress_panel.visible:
-        return
-    var hovering := progress_panel.get_global_rect().has_point(get_global_mouse_position())
-    if duration <= 0 or (not dragging_volume and not dragging_seek and not hovering and now >= progress_until):
-        progress_panel.hide()
-        return
-    progress_time.text = "%s / %s" % [_time_text(seek_slider.value), _time_text(duration)]
+    if progress_panel.visible:
+        var hovering := progress_panel.get_global_rect().has_point(get_global_mouse_position())
+        if duration <= 0 or (not dragging_volume and not dragging_seek and not hovering and now >= progress_until):
+            progress_panel.hide()
+        else:
+            progress_time.text = "%s / %s" % [_time_text(seek_slider.value), _time_text(duration)]
+
+    # Share the bar's timeout and keep the pointer available over other controls.
+    var hide_cursor := (get_window().mode == Window.MODE_FULLSCREEN and get_window().has_focus()
+        and decoder_pid > 0 and duration > 0 and not progress_panel.visible and now >= progress_until
+        and not param_panel.visible and not dialog.visible and not error_dialog.visible
+        and get_viewport().gui_get_hovered_control() == null)
+    if hide_cursor and Input.mouse_mode == Input.MOUSE_MODE_VISIBLE:
+        Input.mouse_mode = Input.MOUSE_MODE_HIDDEN
+    elif not hide_cursor and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN:
+        Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _build_overlay_controls(stack: VBoxContainer) -> void:
     overlay_controls = HBoxContainer.new()
@@ -458,6 +474,7 @@ func _build_player_ui() -> void:
     param_panel.offset_bottom = -100
 
 func enter_select_mode() -> void:
+    _show_cursor()
     dialog.popup_centered_ratio(0.8)
 
 func _files_dropped(paths: PackedStringArray) -> void:
@@ -598,6 +615,7 @@ func seek_to(target: float) -> void:
     _start_decoder(clampf(target, 0.0, upper), paused)
 
 func _set_screen_only(enabled: bool) -> void:
+    _show_cursor()
     click_timer.stop()
     var win := get_window()
     if enabled:
@@ -612,6 +630,7 @@ func _set_screen_only(enabled: bool) -> void:
     _update_tv_layout()
 
 func toggle_fullscreen() -> void:
+    _show_cursor()
     click_timer.stop()
     if screen_check.button_pressed:
         screen_check.button_pressed = false
@@ -927,10 +946,10 @@ func _draw() -> void:
 func _input(event: InputEvent) -> void:
     if progress_panel == null:
         return
-    if event is InputEventMouseMotion and duration > 0 and event.relative != Vector2.ZERO:
-        if tv_display.get_global_rect().has_point(event.position):
+    if event is InputEventMouseMotion and event.relative != Vector2.ZERO:
+        _show_cursor()
+        if duration > 0 and tv_display.get_global_rect().has_point(event.position):
             progress_panel.show()
-            progress_until = Time.get_ticks_msec() + 300
     if not event is InputEventKey or not event.pressed or event.alt_pressed or event.meta_pressed:
         return
     if dialog.visible or error_dialog.visible:
@@ -952,6 +971,7 @@ func _input(event: InputEvent) -> void:
     get_viewport().set_input_as_handled()
 
 func _toggle_settings() -> void:
+    _show_cursor()
     param_panel.visible = not param_panel.visible
     _command("映像調整" if param_panel.visible else "映像調整を閉じる")
 
@@ -1058,4 +1078,5 @@ func _quit_app() -> void:
     get_tree().quit()
 
 func _exit_tree() -> void:
+    _show_cursor()
     _stop_decoder()
