@@ -3,13 +3,13 @@
 TurnTVのNTSC/RF・CRT表現と映り込み付きベゼルを継承した動画プレーヤーです。
 TurnTVリポジトリ内の別アプリとして追加しています。TurnTV本体は従来の画面キャプチャ用です。
 
-## IPTV / Playlists (v0.2.0)
+## IPTV / Playlists (v1.2.1)
 
 Press **F9** or choose **リスト / IPTV**. Paste an HTTP(S) stream URL and choose **URLを再生** to play it. For a channel list URL choose **M3U取得**, then double-click a station. You can also drop a UTF-8 M3U or M3U8 file onto the player.
 
 **Left / Right** tunes the previous or next station while watching IPTV. The channel name flashes in the upper left. **Page Up / Page Down** navigates the full playlist, including local files. Order, names and URLs are saved locally in plain text. Press Play after restarting to return to the last selection.
 
-## IPTVとプレイリスト（v0.2.0）
+## IPTVとプレイリスト（v1.2.1）
 
 1. **F9** または「リスト / IPTV」で一覧を開きます。全画面ではマウスを動かして「リスト」を押します。
 2. HTTP(S) の配信URLは「URLを再生」、チャンネル一覧のURLは「M3U取得」で追加します。取得後は局をダブルクリックして再生します。「開く」やドロップでも動画とM3U／M3U8（UTF-8、16 MiBまで）を追加できます。
@@ -20,19 +20,11 @@ HLSの配信マニフェストは1局として扱います。局名にはM3Uの 
 
 一覧、再生順、最後の選択は `user://turntvplayer_playlist.json` に自動保存されます。再起動後に再生を押すと、最後に選んだ項目から再開します。起動だけで配信先には接続しません。URLの認証情報も平文で保存されるため、このファイルの共有にはご注意ください。
 
-## Windows版ダウンロード（v0.1.2、IPTV対応前）
+## Windows版ダウンロード
 
-[turnTVPlayer v0.1.2（Windows x64 ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) ・ [ZIPのSHA256](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip.sha256)
+[TurnTVPlayer v1.2.1（Windows x64 ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.1/turnTVPlayer-Windows-x64.zip) ・ [ZIPのSHA-256](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.1/turnTVPlayer-Windows-x64.zip.sha256)
 
-ZIP SHA-256
-
-```text
-A68D991D9B6C367D0DEC25E4800F164B4B9D2D533EF11835C7BB880CE9EDA26D
-```
-
-ファイル選択画面をプレーヤー内に表示し、背面に隠れたり重複して開いたりする問題を修正しました。終了中は再生要求や遅れて届いたエラーを受け付けず、音声の解放を待ちます。
-
-MP4の並列デコードで音声が先に届いた場合に再生開始が止まる不具合を修正しました。開始前の音声バッファを通常再生の上限と分離し、冒頭を飛ばさず最初の映像を待てるようにしました。一時停止中のシークは映像だけを取得します。16・32スレッドのH.264/AACとWMVで再生開始・終端までを検証します。
+**旧版（IPTV対応前）**　[v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) ・ [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) ・ [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
 
 ## 表示仕様
 
