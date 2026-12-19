@@ -9,6 +9,9 @@ const VIDEO_SIZE := Vector2i(560, 420)
 const AUDIO_RATE := 48000.0
 const MAX_VIDEO_QUEUE := 12
 const MAX_AUDIO_QUEUE := 24000
+# Startup PCM must not block the decoder before its first picture. Keep this
+# separate from the short steady-state playback queue and bound its memory.
+const MAX_STARTUP_AUDIO_QUEUE := 1440000
 
 @export_storage var bezel_png: PackedByteArray
 var instance := preload("res://player/single_instance.gd").new()
@@ -54,6 +57,13 @@ var audio_playback: AudioStreamGeneratorPlayback
 var audio_capacity := 0
 var submitted_audio := 0
 var audio_write_time := 0.0
+var audio_clock_origin := 0.0
+var preview_mode := false
+var preview_pending := false
+var first_video_seen := false
+var last_progress_ms := 0
+var last_progress_position := 0.0
+const PLAYBACK_STALL_MS := 30000
 var user_preset_button: Button
 var save_preset_button: Button
 var click_timer: Timer
@@ -505,6 +515,12 @@ func _start_decoder(target: float, remain_paused: bool, foreground_on_start := f
     audio_finished = false
     submitted_audio = 0
     audio_write_time = target
+    audio_clock_origin = target
+    preview_mode = remain_paused
+    preview_pending = remain_paused
+    first_video_seen = false
+    last_progress_ms = Time.get_ticks_msec()
+    last_progress_position = target
     current_field = -1
     capture_view.material = null
     display_material.set_shader_parameter("has_previous_field", false)
@@ -520,6 +536,14 @@ func _start_decoder(target: float, remain_paused: bool, foreground_on_start := f
     token = Crypto.new().generate_random_bytes(24).hex_encode()
     var args := PackedStringArray(["--port", str(port), "--token", token,
         "--position", str(target), "--field-order", field_order, movie_path])
+    # A paused seek needs no PCM. Resume restarts from the selected PTS with
+    # both tracks, avoiding bounded queues waiting for the other stream.
+    if remain_paused:
+        args.insert(args.size() - 1, "--video-only")
+    var threads := OS.get_environment("TURNTVPLAYER_DECODE_THREADS")
+    if threads.is_valid_int() and int(threads) >= 0 and int(threads) <= 64:
+        args.insert(args.size() - 1, "--decode-threads")
+        args.insert(args.size() - 1, threads)
     if deinterlace_check.button_pressed:
         args.insert(args.size() - 1, "--deinterlace")
     var base_dir := OS.get_executable_path().get_base_dir()
@@ -582,14 +606,21 @@ func toggle_pause() -> void:
     if decoder_pid < 0:
         _start_decoder(0.0 if eof else position_seconds, false, true)
         return
+    if paused and preview_mode:
+        _start_decoder(position_seconds, false)
+        return
     if not paused:
         position_seconds = _clock()
+        if not first_video_seen:
+            _start_decoder(position_seconds, true)
+            return
     paused = not paused
     _command("一時停止" if paused else "再生")
     if audio_playback != null:
         audio_player.stream_paused = paused
     clock_origin = position_seconds
     clock_started = _now()
+    last_progress_ms = Time.get_ticks_msec()
     _update_play_button()
 
 func _update_play_button() -> void:
@@ -646,10 +677,10 @@ func _now() -> float:
 func _clock() -> float:
     if paused or buffering:
         return position_seconds
-    if has_audio and not audio_finished and audio_playback != null:
+    if has_audio and not audio_finished and audio_playback != null and submitted_audio > 0:
         var buffered := audio_capacity - audio_playback.get_frames_available()
         var consumed := maxi(0, submitted_audio - buffered)
-        return seek_origin + maxf(0.0, consumed / AUDIO_RATE + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency())
+        return audio_clock_origin + maxf(0.0, consumed / AUDIO_RATE + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency())
     return clock_origin + _now() - clock_started
 
 func _process(delta: float) -> void:
@@ -657,20 +688,37 @@ func _process(delta: float) -> void:
     _remember_window()
     _receive()
     if buffering:
-        if not video_queue.is_empty() and (not has_audio or queued_audio > 0 or eof):
+        # Preserve the opening audio/video: prebuffer PCM under its separate
+        # startup bound until the decoder produces the first picture.
+        if not video_queue.is_empty():
             buffering = false
             clock_origin = seek_origin
             clock_started = _now()
-            if has_audio:
-                _start_audio()
-            if paused:
-                _show_video(video_queue.pop_front())
-        elif eof and video_queue.is_empty():
+        elif eof:
             stop_movie()
             return
+    if not buffering and has_audio and audio_playback == null and queued_audio > 0:
+        # Video may have started on the wall clock while audio was delayed.
+        # Anchor the audio clock here and trim old PCM instead of rewinding.
+        position_seconds = _clock()
+        audio_clock_origin = position_seconds
+        audio_write_time = position_seconds
+        _start_audio()
+    if preview_pending and not video_queue.is_empty():
+        preview_pending = false
+        _show_video(video_queue.pop_front())
     if not buffering and not paused and decoder_pid > 0:
+        if audio_playback != null and submitted_audio == 0:
+            # Trimmed preroll is not playable PCM. Keep the wall clock until
+            # real samples have been pushed, otherwise late audio stalls video.
+            position_seconds = _clock()
+            audio_clock_origin = position_seconds
+            audio_write_time = position_seconds
         _pump_audio()
         position_seconds = _clock()
+        if position_seconds > last_progress_position + 0.01:
+            last_progress_position = position_seconds
+            last_progress_ms = Time.get_ticks_msec()
         # Keep the immediate predecessor even when several fields came due.
         var preceding: Dictionary = {}
         var due: Dictionary = {}
@@ -695,10 +743,14 @@ func _process(delta: float) -> void:
             if loop_enabled:
                 _start_decoder(0.0, false)
             else:
+                if OS.get_environment("TURNTVPLAYER_TRACE") == "1":
+                    print("TURNTVPLAYER_EOF position=", position_seconds)
                 _stop_decoder()
                 paused = true
                 position_seconds = end_time
                 _update_play_button()
+    if decoder_pid > 0 and not paused and Time.get_ticks_msec() - last_progress_ms > PLAYBACK_STALL_MS:
+        _fail("再生の進行が30秒間停止しました。動画・音声デコーダーまたは音声出力のログを確認してください。")
     if not paused and not buffering:
         frame_count += delta * 60.0
         signal_material.set_shader_parameter("frame_count", frame_count)
@@ -726,8 +778,9 @@ func _receive() -> void:
         elif decoder_pid > 0 and Time.get_ticks_msec() - decoder_started > 15000:
             _fail("デコーダーから応答がありません。Python と PyAV / NumPy のインストールを確認してください。")
         return
+    var audio_limit := MAX_STARTUP_AUDIO_QUEUE if buffering else MAX_AUDIO_QUEUE
     if receiver != null:
-        while video_queue.size() < MAX_VIDEO_QUEUE and queued_audio < MAX_AUDIO_QUEUE:
+        while video_queue.size() < MAX_VIDEO_QUEUE and queued_audio < audio_limit:
             var packet: Dictionary = receiver.take()
             if packet.is_empty():
                 break
@@ -739,7 +792,7 @@ func _receive() -> void:
         return
     peer.poll()
     # Backpressure bounds memory and pauses the decoder without dropping fields.
-    if video_queue.size() >= MAX_VIDEO_QUEUE or queued_audio >= MAX_AUDIO_QUEUE:
+    if video_queue.size() >= MAX_VIDEO_QUEUE or queued_audio >= audio_limit:
         return
     var available := peer.get_available_bytes() if peer.get_status() == StreamPeerTCP.STATUS_CONNECTED else 0
     if available > 0:
@@ -749,7 +802,7 @@ func _receive() -> void:
             return
         wire.append_array(result[1])
     for iteration in range(32):
-        if video_queue.size() >= MAX_VIDEO_QUEUE or queued_audio >= MAX_AUDIO_QUEUE:
+        if video_queue.size() >= MAX_VIDEO_QUEUE or queued_audio >= audio_limit:
             break
         if pending_header.is_empty():
             if wire.size() < 4:
@@ -794,6 +847,9 @@ func _message(header: Dictionary, data: PackedByteArray) -> void:
             duration = float(header.duration)
             fps = float(header.fps)
             has_audio = bool(header.audio)
+            print("turnTVPlayer decoder: video=", header.get("video_codec", "unknown"),
+                " audio=", header.get("audio_codec", "none"),
+                " threads=", header.get("decode_threads", 0))
             seek_slider.max_value = maxf(1.0, duration)
         "video":
             var parity := int(header.get("parity", -2))
@@ -829,6 +885,10 @@ func _upload_field(packet: Dictionary) -> void:
         field_textures[parity].update(packet.image)
 
 func _show_video(packet: Dictionary, preceding: Dictionary = {}) -> void:
+    if not first_video_seen:
+        first_video_seen = true
+        if OS.get_environment("TURNTVPLAYER_TRACE") == "1":
+            print("TURNTVPLAYER_FIRST_VIDEO pts=", packet.pts)
     var previous := current_field if preceding.is_empty() else int(preceding.parity)
     current_field = int(packet.parity)
     var has_previous := current_field >= 0 and previous == (current_field ^ 1)

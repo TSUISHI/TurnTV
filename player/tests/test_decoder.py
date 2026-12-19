@@ -118,6 +118,39 @@ class DecoderTests(unittest.TestCase):
         self.assertEqual(len(frames), 25)
         self.assertFalse(any(h['deinterlaced'] for h in frames))
 
+    def test_h264_frame_threading_and_video_only_preview(self):
+        from startup_media import create_startup_fixture
+        clip = create_startup_fixture(self.root / 'threaded.mp4')
+        for threads in [16, 32]:
+            with self.subTest(threads=threads):
+                samples_before_video = 0
+                generator = decoder.events(clip, decode_threads=threads)
+                for kind, _, header in generator:
+                    if kind == 'audio':
+                        samples_before_video += header['samples']
+                    if kind == 'video':
+                        break
+                generator.close()
+                # The real codec, not a mocked queue: formerly playback would
+                # stop consuming here with its 24000-sample PCM cap reached.
+                self.assertGreaterEqual(samples_before_video, 24000)
+                preview = list(decoder.events(clip, .8, decode_threads=threads, video_only=True))
+                self.assertFalse(any(k == 'audio' for k, _, _ in preview))
+                frames = [h for k, _, h in preview if k == 'video']
+                self.assertGreater(len(frames), 0)
+                self.assertGreaterEqual(frames[0]['pts'], .8)
+                self.assertLess(frames[0]['pts'], .85)
+
+    def test_wmv_pcm_timestamps_survive_seek(self):
+        from startup_media import create_startup_fixture
+        clip = create_startup_fixture(self.root / 'timestamp.wmv', 'wmv')
+        events = list(decoder.events(clip, .8))
+        chunks = [h for k, _, h in events if k == 'audio']
+        self.assertGreater(len(chunks), 0)
+        self.assertTrue(all(h['pts'] >= .8 - 1 / 48000 for h in chunks))
+        self.assertTrue(all(0 <= b['pts'] - a['pts'] < .1 for a, b in zip(chunks, chunks[1:])))
+        self.assertLess(chunks[-1]['pts'], 3.2)
+
     def test_length_prefixed_wire(self):
         left, right = socket.socketpair()
         try:

@@ -8,6 +8,7 @@ import secrets
 import socket
 import struct
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -88,6 +89,27 @@ def main():
         text = result.stdout + result.stderr + (log.read_text(encoding='utf-8') if log.exists() else '')
         if result.returncode != 0 or 'SCRIPT ERROR' in text or 'ERROR:' in text or 'TurnTVReceiver unavailable' in text:
             raise RuntimeError(text)
+        # Real H.264/AAC, forced high frame-thread latency, through the native
+        # receiver and audio-master frontend. Also retain the WMV control case.
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tests'))
+        from startup_media import create_startup_fixture
+        for kind, threads in [('mp4', 16), ('mp4', 32), ('wmv', 16)]:
+            movie = root / f'threaded-{threads}.{kind}'
+            create_startup_fixture(movie, kind)
+            case_log = root / f'{kind}-{threads}.log'
+            profile = root / f'profile-{kind}-{threads}'
+            profile.mkdir()
+            case_env = dict(os.environ, APPDATA=str(profile),
+                            TURNTVPLAYER_DECODE_THREADS=str(threads), TURNTVPLAYER_TRACE='1')
+            case = subprocess.run([str(args.directory.resolve() / 'turnTVPlayer.exe'),
+                '--headless', '--max-fps', '60', '--quit-after', '600', '--log-file', str(case_log),
+                '--', str(movie)], capture_output=True, text=True, errors='replace', env=case_env, timeout=90)
+            case_text = case.stdout + case.stderr + (case_log.read_text(encoding='utf-8') if case_log.exists() else '')
+            if (case.returncode != 0 or 'SCRIPT ERROR' in case_text or 'ERROR:' in case_text
+                    or 'TurnTVReceiver unavailable' in case_text
+                    or 'TURNTVPLAYER_FIRST_VIDEO' not in case_text or 'TURNTVPLAYER_EOF' not in case_text):
+                raise RuntimeError(f'{kind}/{threads} playback failed: {case_text}')
+            print(f'PASS: packaged {kind}, {threads} decoder threads, first video and EOF')
         # The packaged decoder may release the clip just after Godot exits.
         deadline = time.monotonic() + 5
         while True:

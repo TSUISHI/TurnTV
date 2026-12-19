@@ -33,6 +33,7 @@ def main():
     shutil.copy2(native / 'turntv.gdextension.in', native / 'bin/turntv.gdextension')
     if args.native_only:
         return
+    version = (repo / 'player/VERSION').read_text(encoding='utf-8').strip()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='turntvplayer-build-') as temporary:
@@ -59,7 +60,7 @@ def main():
             'res://player/native/bin/turntv.gdextension\n', encoding='utf-8')
         config = (repo / 'project.godot').read_text(encoding='utf-8')
         config = config.replace('config/name="turnTV"', 'config/name="turnTVPlayer"')
-        config = config.replace('config/version="1.0.1"', 'config/version="0.1.0"')
+        config = config.replace('config/version="1.0.1"', f'config/version="{version}"')
         config = config.replace('run/main_scene="res://main.tscn"',
                                 'run/main_scene="res://player/player.tscn"')
         (project / 'project.godot').write_text(config, encoding='utf-8')
@@ -80,7 +81,7 @@ application/product_name="turnTVPlayer"
 application/file_description="420-line 4:3 CRT video player"
 application/file_version="0.1.0.0"
 application/product_version="0.1.0.0"
-''', encoding='utf-8')
+'''.replace('0.1.0.0', version + '.0'), encoding='utf-8')
         run(args.godot, '--headless', '--import', '--path', project)
         run(args.godot, '--headless', '--path', project, '--export-release',
             'turnTVPlayer', output / 'turnTVPlayer.exe')

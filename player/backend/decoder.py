@@ -155,14 +155,15 @@ class VideoConverter:
             yield from self._separated()
 
 
-def events(path, position=0.0, mode="auto", deinterlace=False):
+def events(path, position=0.0, mode="auto", deinterlace=False, decode_threads=0, video_only=False):
     import av
     with av.open(str(path)) as container:
         if not container.streams.video:
             raise ValueError("動画ストリームがありません。")
         video = container.streams.video[0]
         video.codec_context.thread_type = "AUTO"
-        audio = next(iter(container.streams.audio), None)
+        video.codec_context.thread_count = decode_threads
+        audio = None if video_only else next(iter(container.streams.audio), None)
         origin = float(container.start_time or 0) / av.time_base
         fps = float(video.average_rate or video.guessed_rate or 30)
         if not math.isfinite(fps) or fps <= 0:
@@ -170,7 +171,10 @@ def events(path, position=0.0, mode="auto", deinterlace=False):
         duration = float(container.duration or 0) / av.time_base
         yield "info", b"", dict(duration=duration, fps=fps, audio=audio is not None,
                                 width=WIDTH, height=HEIGHT, position=position,
-                                field_order=int(video.codec_context.field_order))
+                                field_order=int(video.codec_context.field_order),
+                                video_codec=video.codec_context.name,
+                                audio_codec=audio.codec_context.name if audio else None,
+                                decode_threads=decode_threads)
         # Seek to a video keyframe with preroll, then discard by PTS. Avoid
         # byte-oriented near-start MPEG-PS seeks, which can split MP2 packets.
         if position > 2.0:
@@ -197,9 +201,31 @@ def events(path, position=0.0, mode="auto", deinterlace=False):
             return "video", payload, dict(pts=timestamp, parity=parity, deinterlaced=deinterlaced,
                                          width=WIDTH, height=result.height)
 
-        def audio_events(frame):
+        audio_source_next = None
+        audio_output_next = None
+
+        def audio_events(frame, packet_time=None):
+            nonlocal audio_source_next, audio_output_next
+            input_start = origin + position
+            if frame is not None:
+                if frame.pts is None:
+                    input_start = audio_source_next if audio_source_next is not None else packet_time
+                    if input_start is None:
+                        input_start = origin + position
+                    # Keep the stream's established clock units. Switching a
+                    # WMAv2 flush frame from milliseconds to samples confuses
+                    # the resampler's fixed input time base and creates a gap.
+                    frame.time_base = frame.time_base or Fraction(1, frame.sample_rate)
+                    frame.pts = round(input_start / frame.time_base)
+                input_start = float(frame.pts * frame.time_base)
+                audio_source_next = input_start + frame.samples / frame.sample_rate
             for samples in resampler.resample(frame):
-                timestamp = float(samples.pts * samples.time_base) - origin
+                if samples.pts is not None:
+                    absolute_time = float(samples.pts * samples.time_base)
+                else:
+                    absolute_time = audio_output_next if audio_output_next is not None else input_start
+                audio_output_next = absolute_time + samples.samples / AUDIO_RATE
+                timestamp = absolute_time - origin
                 trim = max(0, round((position - timestamp) * AUDIO_RATE))
                 if trim >= samples.samples:
                     continue
@@ -234,7 +260,7 @@ def events(path, position=0.0, mode="auto", deinterlace=False):
                         if event:
                             yield event
                 else:
-                    yield from audio_events(frame)
+                    yield from audio_events(frame, float(packet.pts * packet.time_base) if packet.pts is not None else None)
         for result, parity, deinterlaced in converter.flush():
             event = video_event(result, parity, deinterlaced)
             if event:
@@ -251,6 +277,8 @@ def main():
     parser.add_argument("--position", type=float, default=0)
     parser.add_argument("--field-order", choices=("auto", "tff", "bff", "progressive"), default="auto")
     parser.add_argument("--deinterlace", action="store_true")
+    parser.add_argument("--decode-threads", type=int, choices=range(65), default=0)
+    parser.add_argument("--video-only", action="store_true")
     parser.add_argument("path", type=Path)
     args = parser.parse_args()
     with socket.create_connection(("127.0.0.1", args.port), timeout=10) as sock:
@@ -258,7 +286,7 @@ def main():
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         send(sock, "hello", token=args.token)
         try:
-            for kind, payload, metadata in events(args.path, max(0, args.position), args.field_order, args.deinterlace):
+            for kind, payload, metadata in events(args.path, max(0, args.position), args.field_order, args.deinterlace, args.decode_threads, args.video_only):
                 send(sock, kind, payload, **metadata)
         except (BrokenPipeError, ConnectionResetError):
             return
