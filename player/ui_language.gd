@@ -53,6 +53,7 @@ const ENGLISH := {
     "すべてのファイル": "All files",
     "リストを読み込めませんでした": "Could not read the playlist",
     "次の局": "Next Ch.",
+    "受信できるチャンネルがありません": "No channels available",
     "前の局": "Prev Ch.",
     "%+d秒": "%+d s",
     "動画デコーダーとの接続を開始できません。": "Could not start the video decoder connection.",

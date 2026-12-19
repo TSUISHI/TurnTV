@@ -97,6 +97,7 @@ var time_label: Label
 const Playlist := preload("res://player/playlist.gd")
 var playlist: Playlist
 var live := false
+var tune_queue: Array[String] = []
 var navigation: Array[Button] = []
 var dialog: FileDialog
 var error_dialog: AcceptDialog
@@ -540,6 +541,7 @@ func _build_player_ui() -> void:
 func enter_select_mode() -> void:
     if closing or dialog.visible or playlist.visible or error_dialog.visible:
         return
+    tune_queue.clear()
     click_timer.stop()
     foreground_pending = false
     _show_cursor()
@@ -576,6 +578,7 @@ func _follow_shortcut(path: String) -> void:
 func _show_list() -> void:
     if closing or dialog.visible or playlist.visible or error_dialog.visible:
         return
+    tune_queue.clear()
     _show_cursor()
     click_timer.stop()
     foreground_pending = false
@@ -697,6 +700,7 @@ func _start_decoder(target: float, remain_paused: bool, foreground_on_start := f
     _update_play_button()
 
 func _stop_decoder() -> void:
+    tune_queue.clear()
     foreground_pending = false
     if click_timer != null:
         click_timer.stop()
@@ -768,6 +772,19 @@ func _toggle_mute() -> void:
     _sync_volume()
     _command(UI.text("消音") if muted else UI.text("消音解除"))
 
+func _tune_next() -> void:
+    if tune_queue.is_empty():
+        stop_movie()
+        status_label.text = UI.text("受信できるチャンネルがありません")
+        _command(status_label.text)
+        return
+    # _play_entry stops the previous decoder and cancels its selection.
+    var remaining := tune_queue
+    tune_queue = []
+    _play_entry(remaining.back())
+    if decoder_pid > 0:
+        tune_queue = remaining
+
 func _seek_by(seconds: int) -> void:
     if movie_path.is_empty():
         return
@@ -836,8 +853,8 @@ func _process(delta: float) -> void:
             clock_origin = seek_origin
             clock_started = _now()
         elif eof:
-            _mark_no_picture()
-            stop_movie()
+            if not _handle_no_picture():
+                stop_movie()
             return
     if not buffering and has_audio and audio_playback == null and queued_audio > 0:
         # Video may have started on the wall clock while audio was delayed.
@@ -892,7 +909,8 @@ func _process(delta: float) -> void:
                 position_seconds = end_time
                 _update_play_button()
     if decoder_pid > 0 and not paused and Time.get_ticks_msec() - last_progress_ms > PLAYBACK_STALL_MS:
-        _mark_no_picture()
+        if _handle_no_picture():
+            return
         _fail(UI.text("再生の進行が30秒間停止しました。動画・音声デコーダーまたは音声出力のログを確認してください。"))
     if not paused and not buffering:
         frame_count += delta * 60.0
@@ -1018,7 +1036,8 @@ func _message(header: Dictionary, data: PackedByteArray) -> void:
         "eof":
             eof = true
         "error":
-            _mark_no_picture()
+            if _handle_no_picture():
+                return
             match header.get("reason", ""):
                 "invalid_media":
                     _fail(UI.text("動画データを読み取れません。形式または破損を確認してください。") + "\n" + playlist.names[movie_path])
@@ -1037,6 +1056,7 @@ func _upload_field(packet: Dictionary) -> void:
 func _show_video(packet: Dictionary, preceding: Dictionary = {}) -> void:
     if not first_video_seen:
         first_video_seen = true
+        tune_queue.clear()
         playlist.mark_failed(movie_path, false)
         if OS.get_environment("TURNTVPLAYER_TRACE") == "1":
             print("TURNTVPLAYER_FIRST_VIDEO pts=", packet.pts)
@@ -1178,7 +1198,11 @@ func _input(event: InputEvent) -> void:
             var step := 0.03 if event.keycode == KEY_UP else -0.03
             _set_volume(volume_value + step)
         KEY_LEFT, KEY_RIGHT:
-            if not event.echo:
+            if live and not event.echo:
+                tune_queue = playlist.channel_cycle(1 if event.keycode == KEY_RIGHT else -1)
+                tune_queue.reverse()
+                _tune_next()
+            elif not event.echo:
                 var seconds := 60 if event.ctrl_pressed else 15
                 if event.shift_pressed:
                     seconds = 600 if event.ctrl_pressed else 180
@@ -1224,10 +1248,15 @@ func _unhandled_input(event: InputEvent) -> void:
                 enter_select_mode()
         KEY_M: _toggle_mute()
 
-func _mark_no_picture() -> void:
+func _handle_no_picture() -> bool:
     # A failed seek or an interruption after playback started is not a dead entry.
     if not closing and not first_video_seen and not preview_mode and seek_origin == 0.0:
         playlist.mark_failed(movie_path, true)
+        if not tune_queue.is_empty():
+            tune_queue.pop_back()
+            _tune_next()
+            return true
+    return false
 
 func _fail(message: String) -> void:
     if closing:

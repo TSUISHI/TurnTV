@@ -33,6 +33,7 @@ def main():
     notes = f'''## TurnTVPlayer v{version} — Windows x64
 
 - Failed playlist entries are marked ✕. Retry to clear the mark or remove marked entries together.
+- Left and Right skip unavailable stations in the selected direction and stop after one pass.
 - Open Windows shortcuts in the file picker to browse their destination folders.
 - Fixed video playback for the NTV NEWS, FNN Prime Online and MBS News feeds listed by Free-TV.
 - Press F9 to open the playlist. Play an HTTP(S) stream or import a UTF-8 M3U/M3U8 channel list from a file or URL.
@@ -40,6 +41,7 @@ def main():
 - Station names, order and the last selection are saved locally. URLs are stored in plain text.
 
 映像が出なかった項目には✕が付きます。再生できると印が消えます。「✕を一括削除」で印のある項目だけを一覧から外せます。
+左右キーでの選局時は受信できない局を同じ方向に飛ばし、一周しても受信できなければ停止します。
 
 F9でプレイリストを開きます。IPTV視聴中は左右キーで選局でき、局名が左上に短く表示されます。局名・並び順・最後の選択は自動保存されます。
 

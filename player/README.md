@@ -15,6 +15,8 @@ v1.2.3では、ファイル選択画面でフォルダーのショートカッ�
 
 From v1.2.4, **✕** marks an entry that failed to show a picture. A successful retry clears the mark. **Remove ✕ items** removes marked entries from the playlist only. The original files stay on disk.
 
+When tuning with **← / →**, the player skips ✕ entries and local videos. If a station fails to start, it tries the next station in the same direction. It stops after one full pass if none play. To retry a marked station, select it directly in the **F9** playlist.
+
 [Sample M3U for six channels tested in Japan on December 20, 2026](https://raw.githubusercontent.com/TSUISHI/TurnTV/main/docs/playlists/TurnTVPlayer-Japan-2026-12-20.m3u) · Use v1.2.3 or later for all six channels.
 
 Press **F9** or choose **Playlist / IPTV**. Paste an HTTP(S) stream URL and choose **Play URL** to play it. For a channel list URL choose **Fetch M3U**, then double-click a station. You can also drop a UTF-8 M3U or M3U8 file onto the player.
@@ -24,6 +26,8 @@ Press **F9** or choose **Playlist / IPTV**. Paste an HTTP(S) stream URL and choo
 ## IPTVとプレイリスト
 
 v1.2.4以降では、再生を試して映像が出なかった項目に **✕** が付きます。印は再起動後も残り、再生に成功すると消えます。「✕を一括削除」で印のある項目だけを一覧から外せます。元のファイルは削除されません。
+
+**← / →** で選局すると、✕の局と通常の動画ファイルを飛ばします。映像が出ない場合は、押したキーと同じ方向に次の局を試します。一周しても受信できなければ停止します。✕の局を再度試すには **F9** の一覧から直接選択してください。
 
 [日本で再生を確認した6局のサンプルM3U（2026年12月20日時点）](https://raw.githubusercontent.com/TSUISHI/TurnTV/main/docs/playlists/TurnTVPlayer-Japan-2026-12-20.m3u) ・ 全6局の再生にはv1.2.3以降が必要です。
 

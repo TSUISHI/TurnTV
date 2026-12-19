@@ -25,6 +25,41 @@ func playing() -> void:
     check(player.live and not player.seek_slider.visible, "IPTV has no seek slider")
     check(not player.command_label.visible, "station name fades")
 
+func test_channel_cycle(base: String, a: String, b: String) -> void:
+    var list = player.playlist
+    var bad1 := base + "/missing1.m3u8"
+    var bad2 := base + "/missing2.m3u8"
+    # The previous test left [b, a, local]. Go backwards from b across two 404s.
+    list.add(bad1)
+    list.add(bad2)
+    press(KEY_LEFT)
+    check(player.movie_path == bad2, "start left from b")
+    await playing()
+    check(player.movie_path == a and list.failed.size() == 2, "left skips failures and local")
+    press(KEY_RIGHT)
+    check(player.movie_path == b, "right skips marked entries immediately")
+    await playing()
+    var bad3 := base + "/missing3.m3u8"
+    list.add(bad3)
+    player.open_movie(a)
+    press(KEY_RIGHT)
+    check(player.movie_path == bad3, "start right from a")
+    await playing()
+    check(player.movie_path == b and list.failed.has(bad3), "right continues to b")
+    check(player.tune_queue.is_empty(), "first frame ends tuning")
+    list.mark_failed(a, true)
+    list.mark_failed(b, true)
+    list.mark_failed(bad1, false)
+    list.mark_failed(bad2, false)
+    press(KEY_RIGHT)
+    var deadline := Time.get_ticks_msec() + 8000
+    while player.decoder_pid > 0 and Time.get_ticks_msec() < deadline:
+        await create_timer(0.025).timeout
+    check(player.decoder_pid < 0 and player.paused and player.tune_queue.is_empty(), "stop after one lap")
+    check(player.movie_path == bad2 and list.failed.size() == 5, "all candidates failed once")
+    press(KEY_LEFT)
+    check(player.decoder_pid < 0, "all marked entries stay skipped")
+
 func run() -> void:
     player = load("res://player/player.tscn").instantiate()
     root.add_child(player)
@@ -50,6 +85,7 @@ func run() -> void:
         check(list.entries == [b, a, "untested.mp4"] and list.remove_failed.disabled, "remove failed only")
         check(list.current == b and player.decoder_pid > 0, "keep current playback")
         list.hide()
+        await test_channel_cycle(base, a, b)
     else:
         press(KEY_F9)
         check(list.visible, "F9 opens playlist")

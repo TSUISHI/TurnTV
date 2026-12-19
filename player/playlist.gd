@@ -228,6 +228,16 @@ func _forget(source: String) -> void:
     if source == last:
         last = ""
 
+func channel_cycle(direction: int) -> Array[String]:
+    # Snapshot one lap. A channel is tried at most once per arrow press.
+    var cycle: Array[String] = []
+    var start := entries.find(current)
+    for offset in range(1, entries.size() + 1):
+        var source := entries[posmod(start + direction * offset, entries.size())]
+        if channel(source) and not failed.has(source):
+            cycle.append(source)
+    return cycle
+
 func step(direction: int, channels_only: bool) -> void:
     var index := entries.find(current if current != "" else last)
     if index < 0 and direction < 0:
