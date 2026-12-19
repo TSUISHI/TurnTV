@@ -11,9 +11,9 @@
 | アプリ | 用途 | ダウンロード |
 |---|---|---|
 | **TurnTVPlayer** | 動画ファイルやIPTVを再生 | [TurnTVPlayer v1.2.4（ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) |
-| **TurnTV** | デスクトップの一部をリアルタイム表示 | [TurnTV v1.0.1（EXE）](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.1/TurnTV_v1.0.1.exe) |
+| **TurnTV** | デスクトップの一部をリアルタイム表示 | [TurnTV v1.0.2（EXE）](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.2/TurnTV_v1.0.2.exe) |
 
-[TurnTVPlayerのリリース情報とSHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.2.4) ・ [TurnTVのリリース情報](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.1)
+[TurnTVPlayerのリリース情報とSHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.2.4) ・ [TurnTVのリリース情報](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.2)
 
 **TurnTVPlayer v1.2.4 ZIP — SHA-256**
 
@@ -119,9 +119,11 @@ C++拡張を再ビルドする場合は、GitとVisual StudioのC++ビルドツ�
 
 ### デスクトップの一部をブラウン管風に表示する
 
-[TurnTV v1.0.1（Windows x64）](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.1) から `TurnTV_v1.0.1.exe` をダウンロードして起動します。このファイルは画面キャプチャ用の単体実行ファイルです。ソースから起動する場合は `godot --path .` を実行します。
+[TurnTV v1.0.2（Windows x64）](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.2) から `TurnTV_v1.0.2.exe` をダウンロードして起動します。このファイルは画面キャプチャ用の単体実行ファイルです。ソースから起動する場合は `godot --path .` を実行します。
 
 画面が暗くなったら、映したい範囲をドラッグして囲みます。選んだ範囲が別ウィンドウに表示され、元の画面の変化がリアルタイムで反映されます。
+
+選んだ範囲がアプリのウィンドウの中にある場合（ほかのアプリのアイコンなど）、そのウィンドウを動かすと映す範囲も付いていきます。画面上の同じ位置を映したいときは、「アプリ設定」→「映す範囲をウィンドウに追従」をオフにしてください。追従は起動から約1秒後に始まります。デスクトップの壁紙やタスクバーの上では追従しません。
 
 | 操作 | 動作 |
 |---|---|
@@ -136,16 +138,16 @@ C++拡張を再ビルドする場合は、GitとVisual StudioのC++ビルドツ�
 TurnTVではベゼル表示の初期設定はオフです。「アプリ設定」→「ベゼル表示（映り込み）」で切り替えられます。画面キャプチャの詳細は [日本語仕様書](SPEC_Turn_ja.md)（[English](SPEC_TurnTV.md)）をご覧ください。
 
 <details>
-<summary>PowerShellで TurnTV_v1.0.1.exe のハッシュを確認する</summary>
+<summary>PowerShellで TurnTV_v1.0.2.exe のハッシュを確認する</summary>
 
 ```powershell
-Get-FileHash TurnTV_v1.0.1.exe -Algorithm SHA256
+Get-FileHash TurnTV_v1.0.2.exe -Algorithm SHA256
 ```
 
 画面キャプチャ版の実行ファイルに対応するSHA-256は次の値です。
 
 ```text
-0BA89F0CDB4E17855182D456A1113EDCF2DBE987A16214A767CB7CCA220B66DE
+84BAE2FEC246F8374E8085BFB63158097F898A19A3A4D0EA13F1B93FB28C65A9
 ```
 
 </details>

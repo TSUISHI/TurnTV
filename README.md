@@ -11,9 +11,9 @@ English | [日本語](README_ja.md)
 | App | Use it to | Download |
 |---|---|---|
 | **TurnTVPlayer** | Watch IPTV and play local videos | [Download TurnTVPlayer v1.2.4 (ZIP)](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) |
-| **TurnTV** | View a live area of your desktop | [Download TurnTV v1.0.1 (EXE)](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.1/TurnTV_v1.0.1.exe) |
+| **TurnTV** | View a live area of your desktop | [Download TurnTV v1.0.2 (EXE)](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.2/TurnTV_v1.0.2.exe) |
 
-[TurnTVPlayer release notes and SHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.2.4) · [TurnTV release notes](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.1)
+[TurnTVPlayer release notes and SHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.2.4) · [TurnTV release notes](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.2)
 
 **TurnTVPlayer v1.2.4 ZIP — SHA-256**
 
@@ -113,9 +113,11 @@ To rebuild the native extension, install Git and Visual Studio C++ build tools, 
 
 ### Preview a desktop region
 
-Download [TurnTV v1.0.1 for Windows x64](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.1) and run `TurnTV_v1.0.1.exe`. This standalone executable is the desktop capture app. To run it from source, use `godot --path .`.
+Download [TurnTV v1.0.2 for Windows x64](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.2) and run `TurnTV_v1.0.2.exe`. This standalone executable is the desktop capture app. To run it from source, use `godot --path .`.
 
 When the desktop dims, drag a rectangle around the area you want to watch. The selected region updates live in a separate CRT window.
+
+If the region lies inside an application window, such as an icon in another app, it follows that window when you move it. To capture a fixed screen position, turn off **アプリ設定 → 映す範囲をウィンドウに追従**. Following starts about one second after launch and ignores the desktop wallpaper and the taskbar.
 
 | Input | Action |
 |---|---|
@@ -130,16 +132,16 @@ When the desktop dims, drag a rectangle around the area you want to watch. The s
 The reflective bezel is off by default in TurnTV. Enable it under **アプリ設定 → ベゼル表示（映り込み）**. The [English specification](SPEC_TurnTV.md) and [Japanese specification](SPEC_Turn_ja.md) describe desktop capture in detail.
 
 <details>
-<summary>Verify TurnTV_v1.0.1.exe with PowerShell</summary>
+<summary>Verify TurnTV_v1.0.2.exe with PowerShell</summary>
 
 ```powershell
-Get-FileHash TurnTV_v1.0.1.exe -Algorithm SHA256
+Get-FileHash TurnTV_v1.0.2.exe -Algorithm SHA256
 ```
 
 The SHA-256 hash below applies only to the desktop capture executable.
 
 ```text
-0BA89F0CDB4E17855182D456A1113EDCF2DBE987A16214A767CB7CCA220B66DE
+84BAE2FEC246F8374E8085BFB63158097F898A19A3A4D0EA13F1B93FB28C65A9
 ```
 
 </details>
