@@ -10,15 +10,15 @@ English | [日本語](README_ja.md)
 
 | App | Use it to | Download |
 |---|---|---|
-| **TurnTVPlayer** | Watch IPTV and play local videos | [Download TurnTVPlayer v1.2.1 (ZIP)](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.1/turnTVPlayer-Windows-x64.zip) |
+| **TurnTVPlayer** | Watch IPTV and play local videos | [Download TurnTVPlayer v1.2.2 (ZIP)](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) |
 | **TurnTV** | View a live area of your desktop | [Download TurnTV v1.0.1 (EXE)](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.1/TurnTV_v1.0.1.exe) |
 
-[TurnTVPlayer release notes and SHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.2.1) · [TurnTV release notes](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.1)
+[TurnTVPlayer release notes and SHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.2.2) · [TurnTV release notes](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.1)
 
-**TurnTVPlayer v1.2.1 ZIP — SHA-256**
+**TurnTVPlayer v1.2.2 ZIP — SHA-256**
 
 ```text
-6B661D134AACA1E99B86AD869D48D0E25793AF4DC371AAD7B04A2A66BCB9523F
+DA104D10F99BBDC229509C89E7611BEA8DBE9087D51AEB7192B816D5F92759E4
 ```
 
 **Previous TurnTVPlayer versions (before IPTV support, Windows x64 ZIP)**  [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) · [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) · [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
@@ -31,7 +31,7 @@ Starting with v1.2.2, TurnTVPlayer uses Japanese on systems with Japanese as the
 
 ### Play a video on Windows
 
-1. [Download the TurnTVPlayer ZIP](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.1/turnTVPlayer-Windows-x64.zip).
+1. [Download the TurnTVPlayer ZIP](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip).
 2. Extract the entire archive. Keep `turnTVPlayer.exe`, `turntv_decoder.exe` and `turntv.dll` together. The packaged player includes its decoder, so you can run it without installing Python.
 3. Start `turnTVPlayer.exe` and drop a video onto the window, or press **Ctrl+O**. Opening another video through Windows sends it to the running player.
 
