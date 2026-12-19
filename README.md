@@ -18,7 +18,7 @@ English | [日本語](README_ja.md)
 **TurnTVPlayer v1.2.4 ZIP — SHA-256**
 
 ```text
-6A5A58CF388A6632DE331818F9F3A701546B6D7CFF2C009E6C8B43C614468D19
+8F3BB9620C45097FED7E28294BBAF224B3C3A47B35332E8810DA70103D95F9AC
 ```
 
 **Previous TurnTVPlayer versions (Windows x64 ZIP)**  [v1.2.3](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) · [v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) · [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) · [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) · [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
