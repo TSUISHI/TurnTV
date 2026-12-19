@@ -2,7 +2,7 @@
 
 English | [日本語](README_ja.md)
 
-**TurnTVPlayer** plays local videos with the look of a 4:3 CRT television. Drop in a recording, double-click the picture for borderless playback, and adjust the scanlines, color bleed and reflections on the bezel while you watch.
+**TurnTVPlayer** plays local videos and IPTV streams with the look of a 4:3 CRT television. Drop in a recording, double-click the picture for borderless playback, and adjust the scanlines, color bleed and reflections on the bezel while you watch.
 
 **TurnTV** applies the same NTSC and CRT effects to a live region of your Windows desktop. You can use it to preview pixel art as you draw.
 
@@ -10,16 +10,18 @@ English | [日本語](README_ja.md)
 
 | App | Use it to | Download |
 |---|---|---|
-| **TurnTVPlayer** | Play local video files | [Download TurnTVPlayer v0.1.2 (ZIP)](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) |
+| **TurnTVPlayer** | Watch IPTV and play local videos | [Download TurnTVPlayer v1.2.1 (ZIP)](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.1/turnTVPlayer-Windows-x64.zip) |
 | **TurnTV** | View a live area of your desktop | [Download TurnTV v1.0.1 (EXE)](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.1/TurnTV_v1.0.1.exe) |
 
-[TurnTVPlayer release notes and SHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v0.1.2) · [TurnTV release notes](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.1)
+[TurnTVPlayer release notes and SHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.2.1) · [TurnTV release notes](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.1)
 
-**TurnTVPlayer v0.1.2 ZIP — SHA-256**
+**TurnTVPlayer v1.2.1 ZIP — SHA-256**
 
 ```text
-A68D991D9B6C367D0DEC25E4800F164B4B9D2D533EF11835C7BB880CE9EDA26D
+6B661D134AACA1E99B86AD869D48D0E25793AF4DC371AAD7B04A2A66BCB9523F
 ```
+
+**Previous TurnTVPlayer versions (before IPTV support, Windows x64 ZIP)**  [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) · [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) · [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
 
 ## TurnTVPlayer
 
@@ -27,11 +29,25 @@ A68D991D9B6C367D0DEC25E4800F164B4B9D2D533EF11835C7BB880CE9EDA26D
 
 ### Play a video on Windows
 
-1. [Download the TurnTVPlayer ZIP](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip).
+1. [Download the TurnTVPlayer ZIP](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.1/turnTVPlayer-Windows-x64.zip).
 2. Extract the entire archive. Keep `turnTVPlayer.exe`, `turntv_decoder.exe` and `turntv.dll` together. The packaged player includes its decoder, so you can run it without installing Python.
 3. Start `turnTVPlayer.exe` and drop a video onto the window, or press **Ctrl+O**. Opening another video through Windows sends it to the running player.
 
 The player uses the first video and audio tracks. Supported formats include MP4, MKV, AVI, MOV, WebM and MPEG, depending on the codecs available in the bundled FFmpeg libraries.
+
+### Watch IPTV
+
+Press **F9** or click **リスト / IPTV** to open the playlist. In full screen, move the mouse and click **リスト**.
+
+| What you have | How to play it |
+|---|---|
+| A single HTTP or HTTPS stream, including HLS | Paste the URL and click **URLを再生** (Play URL). |
+| A channel list URL | Paste the URL, click **M3U取得** (Fetch M3U), then double-click a station. |
+| A UTF-8 M3U or M3U8 file | Drop it onto the player or open it with **Ctrl+O**. |
+
+Press **← / →** or click **前の局 / 次の局** to change stations. The channel name appears briefly in the upper left. Tuning skips local files and wraps from the last station to the first.
+
+You can rename and reorder stations in the playlist. The player saves your list and last selection automatically. Press Play after restarting to open that selection. URLs, including any credentials they contain, are stored locally in plain text. Take care when sharing the playlist file.
 
 ### What happens to the picture?
 
@@ -43,11 +59,15 @@ To see every field separately, your display and GPU must keep up with the field 
 
 ### Playback controls
 
+The seek intervals below apply to local files. On IPTV, Left and Right change stations even with Ctrl or Shift held down.
+
 | Input | Action |
 |---|---|
+| F9 | Open the playlist |
+| Page Up / Page Down | Previous or next playlist entry, including local files |
 | Click the picture or press Space | Play or pause |
 | Double-click the picture | Toggle borderless full screen |
-| Move the mouse over the picture | Reveal the seek bar. Click or drag to seek |
+| Move the mouse over the picture | Show playback controls. Click or drag the seek bar for local files |
 | Right-click | Open or close picture settings (映像調整) |
 | ↑ / ↓ | Raise or lower volume by 3% |
 | M | Mute or unmute |

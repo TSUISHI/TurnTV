@@ -2,7 +2,7 @@
 
 [English](README.md) | 日本語
 
-**TurnTVPlayer** は、手元の動画を4:3のブラウン管テレビ風に再生するWindows用動画プレーヤーです。動画をドロップし、映像をダブルクリックすると、ウィンドウ枠のない全画面で楽しめます。再生しながら、走査線の強さや色にじみ、テレビの枠（ベゼル）に映り込む光の濃さを調整できます。
+**TurnTVPlayer** は、手元の動画やIPTVの配信を4:3のブラウン管テレビ風に再生するWindows用動画プレーヤーです。動画をドロップし、映像をダブルクリックすると、ウィンドウ枠のない全画面で楽しめます。再生しながら、走査線の強さや色にじみ、テレビの枠（ベゼル）に映り込む光の濃さを調整できます。
 
 **TurnTV** は、同じNTSC信号とブラウン管の効果をデスクトップの一部にかける画面キャプチャツールです。ドット絵を描きながら、ブラウン管に映したときの見え方を確認するために作りました。
 
@@ -10,16 +10,18 @@
 
 | アプリ | 用途 | ダウンロード |
 |---|---|---|
-| **TurnTVPlayer** | 動画ファイルを再生 | [TurnTVPlayer v0.1.2（ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) |
+| **TurnTVPlayer** | 動画ファイルやIPTVを再生 | [TurnTVPlayer v1.2.1（ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.1/turnTVPlayer-Windows-x64.zip) |
 | **TurnTV** | デスクトップの一部をリアルタイム表示 | [TurnTV v1.0.1（EXE）](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.1/TurnTV_v1.0.1.exe) |
 
-[TurnTVPlayerのリリース情報とSHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v0.1.2) ・ [TurnTVのリリース情報](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.1)
+[TurnTVPlayerのリリース情報とSHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.2.1) ・ [TurnTVのリリース情報](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.1)
 
-**TurnTVPlayer v0.1.2 ZIP — SHA-256**
+**TurnTVPlayer v1.2.1 ZIP — SHA-256**
 
 ```text
-A68D991D9B6C367D0DEC25E4800F164B4B9D2D533EF11835C7BB880CE9EDA26D
+6B661D134AACA1E99B86AD869D48D0E25793AF4DC371AAD7B04A2A66BCB9523F
 ```
+
+**TurnTVPlayerの旧版（IPTV対応前・Windows x64 ZIP）**  [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) · [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) · [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
 
 ## TurnTVPlayer
 
@@ -27,11 +29,25 @@ A68D991D9B6C367D0DEC25E4800F164B4B9D2D533EF11835C7BB880CE9EDA26D
 
 ### Windowsで動画を再生する
 
-1. [TurnTVPlayerのZIPファイル](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip)をダウンロードします。
+1. [TurnTVPlayerのZIPファイル](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.1/turnTVPlayer-Windows-x64.zip)をダウンロードします。
 2. ZIPをフォルダーごと展開します。`turnTVPlayer.exe`、`turntv_decoder.exe`、`turntv.dll` は同じフォルダーに置いてください。配布版にはデコーダーが付属し、Pythonのインストールは不要です。
 3. `turnTVPlayer.exe` を起動して動画をドロップするか、**Ctrl+O** でファイルを開きます。起動中にエクスプローラーから別の動画を開くと、同じウィンドウで再生します。
 
 MP4、MKV、AVI、MOV、WebM、MPEGなど、付属のFFmpegが対応する形式を再生できます。映像と音声はそれぞれ最初のトラックを使用します。
+
+### IPTVを視聴する
+
+**F9** または「リスト / IPTV」でプレイリストを開きます。全画面ではマウスを動かして「リスト」を選びます。
+
+| 手元にあるもの | 再生方法 |
+|---|---|
+| 1局の配信URL（HTTP／HTTPS、HLS対応） | URLを貼り付けて「URLを再生」を押します。 |
+| チャンネル一覧のURL | URLを貼り付けて「M3U取得」を押し、見たい局をダブルクリックします。 |
+| M3U／M3U8ファイル（UTF-8） | プレーヤーにドロップするか、**Ctrl+O** で開きます。 |
+
+**← / →** で前の局・次の局に切り替わり、左上に局名が短く表示されます。動画ファイルは飛ばし、最後の局の次は最初の局に戻ります。マウスでも「前の局」「次の局」で選局できます。
+
+一覧で局名や並び順を変更できます。最後に選んだ項目も自動保存され、次回起動後に再生ボタンを押すとその項目を開きます。認証情報を含むURLもPCに平文で保存されるため、プレイリストの共有にはご注意ください。
 
 ### 映像の見え方
 
@@ -43,11 +59,15 @@ MP4、MKV、AVI、MOV、WebM、MPEGなど、付属のFFmpegが対応する形式
 
 ### 再生中の操作
 
+左右キーの秒数指定は動画ファイル用です。IPTVではCtrlやShiftを押していても選局になります。
+
 | 操作 | 動作 |
 |---|---|
+| F9 | プレイリストを開く |
+| PageUp / PageDown | 動画ファイルを含む一覧の前後に移動 |
 | 映像をクリック / Space | 再生・一時停止 |
 | 映像をダブルクリック | 枠なし全画面と通常表示を切り替え |
-| 映像上でマウスを動かす | シークバーを表示。クリックやドラッグで再生位置を変更 |
+| 映像上でマウスを動かす | 操作バーを表示。動画ファイルではクリックやドラッグでシーク |
 | 右クリック | 「映像調整」を開閉 |
 | ↑ / ↓ | 音量を3%ずつ増減 |
 | M | 消音・解除 |
