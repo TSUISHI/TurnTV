@@ -836,6 +836,7 @@ func _process(delta: float) -> void:
             clock_origin = seek_origin
             clock_started = _now()
         elif eof:
+            _mark_no_picture()
             stop_movie()
             return
     if not buffering and has_audio and audio_playback == null and queued_audio > 0:
@@ -891,6 +892,7 @@ func _process(delta: float) -> void:
                 position_seconds = end_time
                 _update_play_button()
     if decoder_pid > 0 and not paused and Time.get_ticks_msec() - last_progress_ms > PLAYBACK_STALL_MS:
+        _mark_no_picture()
         _fail(UI.text("再生の進行が30秒間停止しました。動画・音声デコーダーまたは音声出力のログを確認してください。"))
     if not paused and not buffering:
         frame_count += delta * 60.0
@@ -1016,6 +1018,7 @@ func _message(header: Dictionary, data: PackedByteArray) -> void:
         "eof":
             eof = true
         "error":
+            _mark_no_picture()
             match header.get("reason", ""):
                 "invalid_media":
                     _fail(UI.text("動画データを読み取れません。形式または破損を確認してください。") + "\n" + playlist.names[movie_path])
@@ -1034,6 +1037,7 @@ func _upload_field(packet: Dictionary) -> void:
 func _show_video(packet: Dictionary, preceding: Dictionary = {}) -> void:
     if not first_video_seen:
         first_video_seen = true
+        playlist.mark_failed(movie_path, false)
         if OS.get_environment("TURNTVPLAYER_TRACE") == "1":
             print("TURNTVPLAYER_FIRST_VIDEO pts=", packet.pts)
     var previous := current_field if preceding.is_empty() else int(preceding.parity)
@@ -1219,6 +1223,11 @@ func _unhandled_input(event: InputEvent) -> void:
             if event.ctrl_pressed:
                 enter_select_mode()
         KEY_M: _toggle_mute()
+
+func _mark_no_picture() -> void:
+    # A failed seek or an interruption after playback started is not a dead entry.
+    if not closing and not first_video_seen and not preview_mode and seek_origin == 0.0:
+        playlist.mark_failed(movie_path, true)
 
 func _fail(message: String) -> void:
     if closing:

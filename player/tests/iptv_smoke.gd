@@ -34,11 +34,22 @@ func run() -> void:
     var base := OS.get_environment("TEST_IPTV")
     var a := base + "/station.m3u8?key=a&b=2"
     var b := base + "/live.m3u8?second"
+    var offline := base + "/offline.m3u8"
     if phase == "restore":
-        check(list.entries == [b, a] and list.last == b and list.names.get(b) == "News", "restore playlist and selection")
+        check(list.entries == [b, a, offline] and list.last == b and list.names.get(b) == "News", "restore playlist and selection")
+        check(list.failed.has(offline), "failure survives restart")
         check(player.decoder_pid < 0, "do not connect without user action")
         player.toggle_pause()
         await playing()
+        check(not list.failed.has(b), "first picture clears previous failure")
+        list.add("untested.mp4")
+        press(KEY_F9)
+        check(list.items.get_item_text(2).begins_with("✕"), "visible failure mark")
+        check(not list.remove_failed.disabled, "bulk removal enabled")
+        list.remove_failed.pressed.emit()
+        check(list.entries == [b, a, "untested.mp4"] and list.remove_failed.disabled, "remove failed only")
+        check(list.current == b and player.decoder_pid > 0, "keep current playback")
+        list.hide()
     else:
         press(KEY_F9)
         check(list.visible, "F9 opens playlist")
@@ -71,6 +82,17 @@ func run() -> void:
         list._remove()
         list.hide()
         check(list.entries == [b, a], "move and remove")
+        player.open_movie(offline)
+        press(KEY_F9)
+        var deadline := Time.get_ticks_msec() + 10000
+        while player.decoder_pid > 0 and Time.get_ticks_msec() < deadline:
+            await create_timer(0.025).timeout
+        check(list.failed.has(offline) and list.items.get_item_text(2).begins_with("✕"), "404 marks open list")
+        list.hide()
+        list.mark_failed(b, true)
+        player.open_movie(b)
+        player.stop_movie()
+        check(list.failed.size() == 2, "stop does not alter results")
     if failures == 0:
         print("PASS: ", phase)
     player._quit_app()

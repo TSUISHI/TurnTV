@@ -10,6 +10,8 @@ const STORE := "user://turntvplayer_playlist.json"
 const LIMIT := 16 * 1024 * 1024
 var entries: Array[String] = []
 var names: Dictionary = {}
+var failed: Dictionary = {}
+var remove_failed := Button.new()
 var current := ""
 var last := ""
 var items := ItemList.new()
@@ -70,7 +72,13 @@ func _ready() -> void:
         browse_requested.emit()
     )
     notice.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-    box.add_child(notice)
+    notice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    row = HBoxContainer.new()
+    box.add_child(row)
+    row.add_child(notice)
+    remove_failed.tooltip_text = UI.text("✕の項目だけを一覧から削除します。元のファイルは残ります。")
+    remove_failed.pressed.connect(_remove_failed)
+    row.add_child(remove_failed)
     confirmed.connect(func(): _activate(_selected()))
     download.body_size_limit = LIMIT
     download.timeout = 15
@@ -87,6 +95,8 @@ func _ready() -> void:
             for entry in data.items:
                 if entry is Dictionary and entry.get("path") is String and entry.get("name") is String:
                     add(entry.path, entry.name)
+                    if entry.get("failed", false) == true and names.has(entry.path):
+                        failed[entry.path] = true
             last = str(data.get("last", ""))
 
 func _button(row: Container, caption: String, action: Callable) -> void:
@@ -105,7 +115,7 @@ func add(source: String, label := "") -> String:
 func save() -> void:
     var records := []
     for source in entries:
-        records.append({"path": source, "name": names[source]})
+        records.append({"path": source, "name": names[source], "failed": failed.has(source)})
     var file := FileAccess.open(STORE + ".tmp", FileAccess.WRITE)
     if file:
         file.store_string(JSON.stringify({"items": records, "last": last}))
@@ -125,11 +135,38 @@ func show_list() -> void:
     else:
         items.grab_focus()
 
+func _draw_entry(index: int) -> void:
+    var source := entries[index]
+    var prefix := "▶ " if source == current else "    "
+    if failed.has(source):
+        prefix = "✕ "
+        items.set_item_custom_fg_color(index, Color("#ff9084"))
+    else:
+        items.set_item_custom_fg_color(index, items.get_theme_color("font_color"))
+    items.set_item_text(index, prefix + ("TV  " if channel(source) else "") + names[source])
+
+func _update_failed_button() -> void:
+    remove_failed.disabled = failed.is_empty()
+    remove_failed.text = UI.text("✕を一括削除（%d件）") % failed.size()
+
+func mark_failed(source: String, unavailable: bool) -> void:
+    if not names.has(source) or failed.has(source) == unavailable:
+        return
+    if unavailable:
+        failed[source] = true
+    else:
+        failed.erase(source)
+    if visible:
+        _draw_entry(entries.find(source))
+        _update_failed_button()
+    save()
+
 func _refresh(index: int) -> void:
     items.clear()
-    for source in entries:
-        var prefix := "▶ " if source == current else "    "
-        items.add_item(prefix + ("TV  " if channel(source) else "") + names[source])
+    for i in entries.size():
+        items.add_item("")
+        _draw_entry(i)
+    _update_failed_button()
     get_ok_button().disabled = entries.is_empty()
     title_edit.clear()
     if not entries.is_empty():
@@ -167,15 +204,29 @@ func _remove() -> void:
     var i := _selected()
     if i < 0:
         return
-    var source: String = entries.pop_at(i)
+    _forget(entries.pop_at(i))
+    _refresh(i)
+    save()
+
+func _remove_failed() -> void:
+    if failed.is_empty():
+        return
+    var index := _selected()
+    var selected := entries[index] if index >= 0 else ""
+    entries = entries.filter(func(source: String): return not failed.has(source))
+    for source in failed.keys():
+        _forget(source)
+    _refresh(entries.find(selected) if names.has(selected) else index)
+    save()
+
+func _forget(source: String) -> void:
+    failed.erase(source)
     names.erase(source)
     if source == current:
         current = ""
         current_removed.emit()
     if source == last:
         last = ""
-    _refresh(i)
-    save()
 
 func step(direction: int, channels_only: bool) -> void:
     var index := entries.find(current if current != "" else last)

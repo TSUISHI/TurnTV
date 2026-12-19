@@ -93,6 +93,8 @@ const ENGLISH := {
     "選択した局の名前": "Selected channel name",
     "名前変更": "Rename",
     "削除": "Remove",
+    "✕を一括削除（%d件）": "Remove ✕ items (%d)",
+    "✕の項目だけを一覧から削除します。元のファイルは残ります。": "Remove only entries marked ✕ from the playlist. Files are kept.",
     "ファイル追加": "Add Files",
     "プレイリストを保存できませんでした": "Could not save the playlist",
     "%d 件  ・  自動保存  ・  ダブルクリックで再生": "Items: %d  ·  Autosaved  ·  Double-click to play",
