@@ -15,6 +15,12 @@ English | [日本語](README_ja.md)
 
 [TurnTVPlayer release notes and SHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v0.1.1) · [TurnTV release notes](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.1)
 
+**TurnTVPlayer v0.1.1 ZIP — SHA-256**
+
+```text
+C1C6ACA64231EF29F1BE20A62C2EF9FAA04A77FCA39F0323FB402FEB9E4133DD
+```
+
 ## TurnTVPlayer
 
 ![TurnTVPlayer playing a 4:3 video with CRT scanlines and a reflective bezel](docs/images/turnTVPlayersample.png)
