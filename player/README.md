@@ -3,6 +3,14 @@
 TurnTVのNTSC/RF・CRT表現と映り込み付きベゼルを継承した動画プレーヤーです。
 TurnTVリポジトリ内の別アプリとして追加しています。TurnTV本体は従来の画面キャプチャ用です。
 
+## Windows版ダウンロード
+
+[turnTVPlayer v0.1.2（Windows x64 ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) ・ [ZIPのSHA256](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip.sha256)
+
+ファイル選択画面をプレーヤー内に表示し、背面に隠れたり重複して開いたりする問題を修正しました。終了中は再生要求や遅れて届いたエラーを受け付けず、音声の解放を待ちます。
+
+MP4の並列デコードで音声が先に届いた場合に再生開始が止まる不具合を修正しました。開始前の音声バッファを通常再生の上限と分離し、冒頭を飛ばさず最初の映像を待てるようにしました。一時停止中のシークは映像だけを取得します。16・32スレッドのH.264/AACとWMVで再生開始・終端までを検証します。
+
 ## 表示仕様
 
 - 内部映像は **560×420、4:3固定**。420は色形式の「4:2:0」や480の意味ではなく、縦420画素です。
