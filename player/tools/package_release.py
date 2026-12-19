@@ -32,12 +32,13 @@ def main():
     version = (Path(__file__).resolve().parents[1] / 'VERSION').read_text(encoding='utf-8').strip()
     notes = f'''## TurnTVPlayer v{version} — Windows x64
 
-- TurnTVPlayer now uses Japanese when the OS display language is Japanese and English otherwise.
+- Open Windows shortcuts in the file picker to browse their destination folders.
+- Fixed video playback for the NTV NEWS, FNN Prime Online and MBS News feeds listed by Free-TV.
 - Press F9 to open the playlist. Play an HTTP(S) stream or import a UTF-8 M3U/M3U8 channel list from a file or URL.
 - Left and Right change stations during IPTV playback and seek in local videos. Page Up and Page Down include local files.
 - Station names, order and the last selection are saved locally. URLs are stored in plain text.
 
-OSの表示言語が日本語なら日本語、それ以外なら英語で表示します。
+ファイル選択画面でショートカットのリンク先フォルダーに移動できます。日テレNEWS、FNNプライムオンライン、MBSニュースの映像が出ない問題を修正しました。
 
 F9でプレイリストを開きます。IPTV視聴中は左右キーで選局でき、局名が左上に短く表示されます。局名・並び順・最後の選択は自動保存されます。
 

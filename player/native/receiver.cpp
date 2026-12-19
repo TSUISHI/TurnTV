@@ -9,6 +9,10 @@
 #include <deque>
 #include <mutex>
 #include <thread>
+#ifdef _WIN32
+#include <string>
+std::wstring shortcut_target(const wchar_t *filename);
+#endif
 
 using namespace godot;
 
@@ -90,9 +94,18 @@ protected:
         ClassDB::bind_method(D_METHOD("start", "peer"), &TurnTVReceiver::start);
         ClassDB::bind_method(D_METHOD("take"), &TurnTVReceiver::take);
         ClassDB::bind_method(D_METHOD("stop"), &TurnTVReceiver::stop);
+#ifdef _WIN32
+        ClassDB::bind_method(D_METHOD("shortcut_path", "path"), &TurnTVReceiver::shortcut_path);
+#endif
     }
 
 public:
+#ifdef _WIN32
+    String shortcut_path(const String &path) const {
+        return String(shortcut_target(path.replace("/", "\\").wide_string().get_data()).c_str());
+    }
+#endif
+
     void start(Ref<StreamPeerTCP> peer) {
         stop();
         stopping = false;

@@ -18,6 +18,19 @@ decoder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(decoder)
 
 
+class NewsPlaylistTests(unittest.TestCase):
+    def test_extensionless_segments_only_on_known_feeds(self):
+        for url in decoder.NEWS_PLAYLISTS:
+            options = decoder.input_options(url)["options"]
+            self.assertEqual(options["extension_picky"], "0")
+            self.assertEqual(options["http_persistent"], "0")
+            self.assertNotIn("file", options["protocol_whitelist"].split(","))
+            for other in [url.replace("https:", "http:"), url + ".other",
+                          "https://example.org/?url=" + url]:
+                self.assertNotIn("extension_picky", decoder.input_options(other)["options"])
+        self.assertEqual(decoder.input_options(Path("local.m3u8")), {})
+
+
 class DecoderTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

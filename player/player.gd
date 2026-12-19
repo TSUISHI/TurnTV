@@ -520,8 +520,11 @@ func _build_player_ui() -> void:
     dialog.use_native_dialog = false
     dialog.transient = true
     dialog.exclusive = true
-    dialog.filters = PackedStringArray(["*.m3u,*.m3u8,*.mp4,*.mkv,*.avi,*.mov,*.webm,*.mpg,*.mpeg,*.m2ts,*.mts,*.ts,*.vob,*.ogv,*.wmv,*.m4v,*.flv;" + UI.text("動画・プレイリスト"), "*.m3u,*.m3u8;M3U / IPTV", "*;" + UI.text("すべてのファイル")])
-    dialog.files_selected.connect(_files_dropped)
+    var links := ",*.lnk" if OS.get_name() == "Windows" else ""
+    dialog.filters = PackedStringArray([
+        "*.m3u,*.m3u8,*.mp4,*.mkv,*.avi,*.mov,*.webm,*.mpg,*.mpeg,*.m2ts,*.mts,*.ts,*.vob,*.ogv,*.wmv,*.m4v,*.flv" + links + ";" + UI.text("動画・プレイリスト"),
+        "*.m3u,*.m3u8" + links + ";M3U / IPTV", "*;" + UI.text("すべてのファイル")])
+    dialog.files_selected.connect(_files_selected)
     add_child(dialog)
     var movies := OS.get_system_dir(OS.SYSTEM_DIR_MOVIES)
     if not movies.is_empty() and DirAccess.dir_exists_absolute(movies):
@@ -540,7 +543,35 @@ func enter_select_mode() -> void:
     click_timer.stop()
     foreground_pending = false
     _show_cursor()
+    dialog.title = UI.text("ファイルを開く")
     dialog.popup_centered_ratio(0.8)
+
+func _files_selected(paths: PackedStringArray) -> void:
+    for path in paths:
+        if OS.get_name() == "Windows" and path.get_extension().to_lower() == "lnk":
+            # FileDialog closes after emitting files_selected. Reopen the same
+            # picker after that close, without interrupting the current video.
+            _follow_shortcut.call_deferred(path)
+            return
+    _files_dropped(paths)
+
+func _follow_shortcut(path: String) -> void:
+    if closing:
+        return
+    var target := ""
+    if receiver != null and receiver.has_method("shortcut_path"):
+        target = String(receiver.shortcut_path(path)).replace("\\", "/")
+    dialog.current_file = ""
+    if target.is_absolute_path() and DirAccess.dir_exists_absolute(target):
+        dialog.current_dir = target
+    elif target.is_absolute_path() and FileAccess.file_exists(target):
+        dialog.current_dir = target.get_base_dir()
+        dialog.current_file = target.get_file()
+    else:
+        enter_select_mode()
+        dialog.title = UI.text("ショートカットのリンク先が見つかりません")
+        return
+    enter_select_mode()
 
 func _show_list() -> void:
     if closing or dialog.visible or playlist.visible or error_dialog.visible:

@@ -17,6 +17,14 @@ from pathlib import Path
 
 WIDTH, HEIGHT, AUDIO_RATE = 560, 420, 48000
 
+# These Amagi HLS feeds use extensionless video segments with the actual
+# fMP4 filename in a query parameter. Keep normal HLS checks for other inputs.
+NEWS_PLAYLISTS = frozenset({
+    "https://cdn-apne1.tsv2.amagi.tv/linear/amg01287-rakutentvjapan-news1hlscmaf-rakutenjp/playlist.m3u8",
+    "https://cdn-uw2-prod.tsv2.amagi.tv/linear/amg01287-rakutentvjapan-news4-cmaf-rakutenjp/playlist.m3u8",
+    "https://cdn-uw2-prod.tsv2.amagi.tv/linear/amg01287-rakutentvjapan-news5-cmaf-rakutenjp/playlist.m3u8",
+})
+
 
 def send(sock, kind, data=b"", **metadata):
     header = json.dumps(dict(type=kind, bytes=len(data), **metadata),
@@ -163,18 +171,28 @@ class NoVideoError(ValueError):
     pass
 
 
+def input_options(path):
+    if not is_network(path):
+        return {}
+    protocols = "http,https,tcp,tls,crypto"
+    options = {"protocol_whitelist": protocols}
+    if str(path) in NEWS_PLAYLISTS:
+        # The CDN also returns malformed responses on reused connections.
+        options.update(extension_picky="0", http_persistent="0")
+    return dict(timeout=(15.0, 15.0), options=options)
+
+
 def events(path, position=0.0, mode="auto", deinterlace=False, decode_threads=0, video_only=False):
     import av
-    options = {}
-    if is_network(path):
-        # HLS playlists may refer to other manifests, segments and keys.
-        options = dict(timeout=(15.0, 15.0), options={
-            "protocol_whitelist": "http,https,tcp,tls,crypto",
-        })
-    with av.open(str(path), **options) as container:
+    with av.open(str(path), **input_options(path)) as container:
         if not container.streams.video:
             raise NoVideoError("No video track found.")
         video = container.streams.video[0]
+        if str(path) in NEWS_PLAYLISTS:
+            # The first rendition is only 216p. Prefer the smallest one
+            # that covers the player's 420-line raster after the 4:3 crop.
+            video = min((s for s in container.streams.video if s.codec_context.height >= HEIGHT),
+                        key=lambda s: s.codec_context.height, default=video)
         video.codec_context.thread_type = "AUTO"
         video.codec_context.thread_count = decode_threads or (4 if is_network(path) else 0)
         audio = None if video_only else next(iter(container.streams.audio), None)

@@ -1,4 +1,7 @@
 ARGUMENTS["build_profile"] = File("profile.json").abspath
 env = SConscript("../../build/godot-cpp/SConstruct", {"api_version": "4.6"})
 obj = env.SharedObject("../../build/receiver", "receiver.cpp")
+if env["platform"] == "windows":
+    obj += env.SharedObject("../../build/shortcut", "shortcut.cpp")
+    env.Append(LIBS=["ole32", "uuid"])
 Default(env.SharedLibrary("bin/turntv", obj))

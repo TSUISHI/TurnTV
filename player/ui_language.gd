@@ -162,5 +162,6 @@ const ENGLISH := {
     "動画ストリームがありません。": "No video track found.",
     "動画データを読み取れません。形式または破損を確認してください。": "Cannot read the video. Check its format or file integrity.",
     "ファイルを開く": "Open Files",
+    "ショートカットのリンク先が見つかりません": "Shortcut target not found",
     "キャンセル": "Cancel",
 }
