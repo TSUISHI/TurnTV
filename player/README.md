@@ -13,11 +13,15 @@ v1.2.3では、ファイル選択画面でフォルダーのショートカッ�
 
 ## IPTV / Playlists
 
+[Sample M3U for six channels tested in Japan on December 20, 2026](https://raw.githubusercontent.com/TSUISHI/TurnTV/main/docs/playlists/TurnTVPlayer-Japan-2026-12-20.m3u) · Use v1.2.3 or later for all six channels.
+
 Press **F9** or choose **Playlist / IPTV**. Paste an HTTP(S) stream URL and choose **Play URL** to play it. For a channel list URL choose **Fetch M3U**, then double-click a station. You can also drop a UTF-8 M3U or M3U8 file onto the player.
 
 **Left / Right** tunes the previous or next station while watching IPTV. The channel name flashes in the upper left. **Page Up / Page Down** navigates the full playlist, including local files. Order, names and URLs are saved locally in plain text. Press Play after restarting to return to the last selection.
 
 ## IPTVとプレイリスト
+
+[日本で再生を確認した6局のサンプルM3U（2026年12月20日時点）](https://raw.githubusercontent.com/TSUISHI/TurnTV/main/docs/playlists/TurnTVPlayer-Japan-2026-12-20.m3u) ・ 全6局の再生にはv1.2.3以降が必要です。
 
 1. **F9** または「リスト / IPTV」で一覧を開きます。全画面ではマウスを動かして「リスト」を押します。
 2. HTTP(S) の配信URLは「URLを再生」、チャンネル一覧のURLは「M3U取得」で追加します。取得後は局をダブルクリックして再生します。「開く」やドロップでも動画とM3U／M3U8（UTF-8、16 MiBまで）を追加できます。

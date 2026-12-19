@@ -51,6 +51,14 @@ MP4、MKV、AVI、MOV、WebM、MPEGなど、付属のFFmpegが対応する形式
 
 一覧で局名や並び順を変更できます。最後に選んだ項目も自動保存され、次回起動後に再生ボタンを押すとその項目を開きます。認証情報を含むURLもPCに平文で保存されるため、プレイリストの共有にはご注意ください。
 
+#### 日本で再生を確認した6局（2026年12月20日時点）
+
+[サンプルプレイリストをダウンロード（M3U）](https://raw.githubusercontent.com/TSUISHI/TurnTV/main/docs/playlists/TurnTVPlayer-Japan-2026-12-20.m3u) ・ [収録内容を見る](docs/playlists/TurnTVPlayer-Japan-2026-12-20.m3u)
+
+M3UをTurnTVPlayerにドロップすると、ウェザーニュースLiVE、NHK WORLD JAPAN、ショップチャンネル、日テレNEWS、FNNプライムオンライン、MBSニュースの順に登録されます。**← / →** で選局できます。最後のニュース3局には **v1.2.3以降** が必要です。
+
+配信URLは[Free-TVの日本向け一覧](https://github.com/Free-TV/IPTV/blob/master/lists/japan.md)から選びました。視聴できる局は地域や配信状況によって変わります。
+
 ### 映像の見え方
 
 - **4:3の画面に合わせる**　映像の中央を4:3に切り出し、560 × 420画素で表示します。16:9の動画では左右をそれぞれ12.5%ずつカットします。DVDやDVなど、画素が正方形でない映像でも元の縦横比を考慮します。

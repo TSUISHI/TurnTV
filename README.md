@@ -51,6 +51,14 @@ Press **← / →** or click **Prev Ch. / Next Ch.** to change stations. The cha
 
 You can rename and reorder stations in the playlist. The player saves your list and last selection automatically. Press Play after restarting to open that selection. URLs, including any credentials they contain, are stored locally in plain text. Take care when sharing the playlist file.
 
+#### Six channels tested in Japan on December 20, 2026
+
+[Download the sample playlist (M3U)](https://raw.githubusercontent.com/TSUISHI/TurnTV/main/docs/playlists/TurnTVPlayer-Japan-2026-12-20.m3u) · [View the channel list](docs/playlists/TurnTVPlayer-Japan-2026-12-20.m3u)
+
+Drop the M3U file onto TurnTVPlayer and use **← / →** to switch between Weathernews LiVE, NHK WORLD JAPAN, Shop Channel, NTV NEWS, FNN Prime Online and MBS News. The last three news channels require **v1.2.3 or later**.
+
+The stream URLs come from [Free-TV’s Japan list](https://github.com/Free-TV/IPTV/blob/master/lists/japan.md). Availability may change over time and varies by region.
+
 ### What happens to the picture?
 
 - **4:3 framing.** The player takes a centered 4:3 crop and scales it to 560 × 420. A 16:9 video loses 12.5% on each side. The player accounts for non-square pixels in DVD and DV footage.
