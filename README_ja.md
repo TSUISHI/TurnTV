@@ -11,9 +11,9 @@
 | アプリ | 用途 | ダウンロード |
 |---|---|---|
 | **TurnTVPlayer** | 動画ファイルやIPTVを再生 | [TurnTVPlayer v1.2.5（ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.5/turnTVPlayer-Windows-x64.zip) |
-| **TurnTV** | デスクトップの一部をリアルタイム表示 | [TurnTV v1.0.2（EXE）](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.2/TurnTV_v1.0.2.exe) |
+| **TurnTV** | デスクトップの一部をリアルタイム表示 | [TurnTV v1.0.3（EXE）](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.3/TurnTV_v1.0.3.exe) |
 
-[TurnTVPlayerのリリース情報とSHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.2.5) ・ [TurnTVのリリース情報](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.2)
+[TurnTVPlayerのリリース情報とSHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.2.5) ・ [TurnTVのリリース情報](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.3)
 
 **TurnTVPlayer v1.2.5 ZIP — SHA-256**
 
@@ -22,6 +22,8 @@ FD274EB796F16535FFD12A1DB9BA705377E9E77D40D475722A3443EA66535547
 ```
 
 **TurnTVPlayerの旧版（Windows x64 ZIP）**  [v1.2.4](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) · [v1.2.3](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) · [v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) · [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) · [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) · [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
+
+**TurnTVの旧版（Windows x64 EXE）**  [v1.0.2](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.2/TurnTV_v1.0.2.exe)
 
 ## TurnTVPlayer
 
@@ -119,11 +121,11 @@ C++拡張を再ビルドする場合は、GitとVisual StudioのC++ビルドツ�
 
 ### デスクトップの一部をブラウン管風に表示する
 
-[TurnTV v1.0.2（Windows x64）](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.2) から `TurnTV_v1.0.2.exe` をダウンロードして起動します。このファイルは画面キャプチャ用の単体実行ファイルです。ソースから起動する場合は `godot --path .` を実行します。
+[TurnTV v1.0.3（Windows x64）](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.3) から `TurnTV_v1.0.3.exe` をダウンロードして起動します。このファイルは画面キャプチャ用の単体実行ファイルです。ソースから起動する場合は `godot --path .` を実行します。
 
 画面が暗くなったら、映したい範囲をドラッグして囲みます。選んだ範囲が別ウィンドウに表示され、元の画面の変化がリアルタイムで反映されます。
 
-選んだ範囲がアプリのウィンドウの中にある場合（ほかのアプリのアイコンなど）、そのウィンドウを動かすと映す範囲も付いていきます。画面上の同じ位置を映したいときは、「アプリ設定」→「映す範囲をウィンドウに追従」をオフにしてください。ソース版では、PowerShellを起動せずにTurnTV本体でウィンドウの位置を監視します。デスクトップの壁紙やタスクバーの上では追従しません。
+選んだ範囲がアプリのウィンドウの中にある場合（ほかのアプリのアイコンなど）、そのウィンドウを動かすと映す範囲も付いていきます。画面上の同じ位置を映したいときは、「アプリ設定」→「映す範囲をウィンドウに追従」をオフにしてください。v1.0.3では、PowerShellを起動せずにTurnTV本体でウィンドウの位置を監視します。初回利用時に、EXEに内蔵した監視用DLLをユーザーフォルダーへ展開します。デスクトップの壁紙やタスクバーの上では追従しません。
 
 | 操作 | 動作 |
 |---|---|
@@ -138,16 +140,16 @@ C++拡張を再ビルドする場合は、GitとVisual StudioのC++ビルドツ�
 TurnTVではベゼル表示の初期設定はオフです。「アプリ設定」→「ベゼル表示（映り込み）」で切り替えられます。画面キャプチャの詳細は [日本語仕様書](SPEC_Turn_ja.md)（[English](SPEC_TurnTV.md)）をご覧ください。
 
 <details>
-<summary>PowerShellで TurnTV_v1.0.2.exe のハッシュを確認する</summary>
+<summary>PowerShellで TurnTV_v1.0.3.exe のハッシュを確認する</summary>
 
 ```powershell
-Get-FileHash TurnTV_v1.0.2.exe -Algorithm SHA256
+Get-FileHash TurnTV_v1.0.3.exe -Algorithm SHA256
 ```
 
 画面キャプチャ版の実行ファイルに対応するSHA-256は次の値です。
 
 ```text
-B9A698010A0A0E423D5E1847F33CA0AA21E8AE4E24CCCFD1A7814D4D1D363055
+2E1927E2BC4A9160652DF54168C264070B3E07E3FABEC38E258AABEAC1B1C3E8
 ```
 
 </details>
