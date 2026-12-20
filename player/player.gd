@@ -52,9 +52,12 @@ var field_order: String:
 var loop_enabled := false
 var dropped_fields := 0
 var current_field := -1
+var last_deinterlaced := false
 var portrait_aspect := 0.0
 var sideways_input := false
-const PORTRAIT_MODES := ["auto", "always", "off", "180"]
+const PORTRAIT_MODES := ["auto", "off", "cw", "ccw", "180"]
+var preferred_clockwise := true
+var display_turn := 0
 var decoder_orientation := "auto"
 var rotation_disabled := false
 var portrait_select: OptionButton
@@ -77,7 +80,7 @@ var save_preset_button: Button
 var click_timer: Timer
 var screen_check: CheckBox
 var deinterlace_check: CheckBox
-var clockwise_check: CheckBox
+var sideways_check: CheckBox
 var previous_window_mode := Window.MODE_WINDOWED
 var windowed_position := Vector2i.ZERO
 var windowed_size := Vector2i(840, 730)
@@ -166,7 +169,7 @@ func _ready() -> void:
     click_timer = Timer.new()
     screen_check = CheckBox.new()
     deinterlace_check = CheckBox.new()
-    clockwise_check = CheckBox.new()
+    sideways_check = CheckBox.new()
     const EXTENSION := "res://player/native/bin/turntv.gdextension"
     if not ClassDB.class_exists("TurnTVReceiver") and FileAccess.file_exists(EXTENSION):
         GDExtensionManager.load_extension(EXTENSION)
@@ -226,7 +229,8 @@ func _save_user_preset() -> void:
         if key != "always_on_top":
             preset.set_value("video", key, param_values[key])
     preset.set_value("playback", "deinterlace", deinterlace_check.button_pressed)
-    preset.set_value("playback", "portrait_clockwise", clockwise_check.button_pressed)
+    preset.set_value("playback", "portrait_clockwise", preferred_clockwise)
+    preset.set_value("playback", "portrait_sideways", sideways_check.button_pressed)
     preset.set_value("playback", "portrait_mode", PORTRAIT_MODES[portrait_select.selected])
     # Only replace the favorite after the new file has been written.
     var path := ProjectSettings.globalize_path(USER_PRESET)
@@ -257,22 +261,30 @@ func _restore_user_preset() -> void:
     _apply_preset(values)
     var old_mode := portrait_select.selected
     var old_deinterlace := deinterlace_check.button_pressed
+    preferred_clockwise = preset.get_value("playback", "portrait_clockwise", preferred_clockwise)
+    sideways_check.set_pressed_no_signal(preset.get_value("playback", "portrait_sideways", sideways_check.button_pressed))
     var restart := _select_portrait_mode(preset.get_value("playback", "portrait_mode", PORTRAIT_MODES[old_mode]))
     deinterlace_check.set_pressed_no_signal(preset.get_value("playback", "deinterlace", old_deinterlace))
-    clockwise_check.button_pressed = preset.get_value("playback", "portrait_clockwise", clockwise_check.button_pressed)
     if decoder_pid > 0 and (restart or old_deinterlace != deinterlace_check.button_pressed):
         seek_to(position_seconds)
 
 func _select_portrait_mode(value: String) -> bool:
+    if value == "always": # Presets from v1.2.6 stored the direction separately.
+        value = "cw" if preferred_clockwise else "ccw"
     portrait_select.select(maxi(0, PORTRAIT_MODES.find(value)))
     # Only an explicit Off or Auto changes the default for subsequent files.
     # Landscape auto-detection also uses the decoder's "off" mode.
-    if value in ["off", "auto"]:
-        rotation_disabled = value == "off"
-    # The half-turn uses the normal 4:3 raster, so switching from Off needs no seek.
     var previous := decoder_orientation
-    decoder_orientation = "off" if value == "180" else PORTRAIT_MODES[portrait_select.selected]
-    clockwise_check.disabled = decoder_orientation == "off"
+    match value:
+        "cw", "ccw":
+            preferred_clockwise = value == "cw"
+            decoder_orientation = "always"
+        "180":
+            decoder_orientation = "off"
+        _:
+            rotation_disabled = value == "off"
+            decoder_orientation = "off" if rotation_disabled else "auto"
+    sideways_check.disabled = decoder_orientation == "off"
     _apply_crt_rotation()
     return previous != decoder_orientation
 
@@ -298,7 +310,7 @@ func _build_extra_options(vbox: VBoxContainer) -> void:
     portrait_row.add_child(portrait_label)
     portrait_select = OptionButton.new()
     portrait_select.focus_mode = Control.FOCUS_NONE
-    for label in ["自動判定", "常に縦長", "無効", "180°"]:
+    for label in ["自動判定", "無効", "右90°", "左90°", "180°"]:
         portrait_select.add_item(UI.text(label))
     portrait_select.item_selected.connect(func(index: int):
         var restart := _select_portrait_mode(PORTRAIT_MODES[index])
@@ -307,15 +319,15 @@ func _build_extra_options(vbox: VBoxContainer) -> void:
             seek_to(position_seconds)
     )
     portrait_row.add_child(portrait_select)
-    clockwise_check.text = UI.text("縦長動画を右回りに処理")
-    clockwise_check.tooltip_text = UI.text("オンで右90度、オフで左90度。自動判定では、このユーザーが最後に選んだ向きを使います。")
-    clockwise_check.focus_mode = Control.FOCUS_NONE
-    clockwise_check.button_pressed = true
-    clockwise_check.toggled.connect(func(_enabled: bool):
+    portrait_select.tooltip_text = UI.text("右90°・左90°で選んだ向きは、次回の自動判定でも使われます。")
+    sideways_check.text = UI.text("縦長を横に倒す")
+    sideways_check.tooltip_text = UI.text("縦長動画を横倒しのまま表示します。オフにすると正立表示に戻ります。")
+    sideways_check.focus_mode = Control.FOCUS_NONE
+    sideways_check.toggled.connect(func(_enabled: bool):
         _apply_crt_rotation()
         _save_settings()
     )
-    vbox.add_child(clockwise_check)
+    vbox.add_child(sideways_check)
     super._build_param_row(vbox, {"name": "interlace_dim", "label": UI.text("前フィールドの明るさ"),
         "min": 0.0, "max": 1.0, "step": 0.01})
     param_controls.interlace_dim.tooltip_text = UI.text("0で消灯、1で現在のフィールドと同じ明るさ。420i表示時のみ有効です。")
@@ -1118,23 +1130,25 @@ func _upload_field(packet: Dictionary) -> void:
         field_textures[parity].update(packet.image)
 
 func _apply_crt_rotation() -> void:
-    # Two flips before the CRT turn the normal raster upside down or
-    # change a clockwise portrait raster to counterclockwise.
-    var turn := 0
-    var reverse := false
-    if PORTRAIT_MODES[portrait_select.selected] == "180":
-        # Leave the picture upside down. Only quarter-turns need a shader correction.
-        reverse = true
-    elif portrait_aspect > 0.0 and decoder_orientation != "off":
-        turn = 1 if clockwise_check.button_pressed else -1
+    var reverse: bool = PORTRAIT_MODES[portrait_select.selected] == "180"
+    display_turn = 0
+    if portrait_aspect > 0.0 and decoder_orientation != "off":
+        var direction := 1 if preferred_clockwise else -1
         if sideways_input:
-            turn = -turn
+            # Landscape input was never rotated by the decoder.
+            display_turn = -direction
         else:
-            reverse = turn < 0
+            # The decoder supplies a clockwise raster. Two flips make it CCW.
+            reverse = not preferred_clockwise
+            if not sideways_check.button_pressed:
+                display_turn = direction
     capture_view.flip_h = reverse
     capture_view.flip_v = reverse
-    display_material.set_shader_parameter("portrait_turn", turn)
+    display_material.set_shader_parameter("portrait_turn", display_turn)
     _update_field_parity()
+    _update_tv_layout()
+    if paused and first_video_seen and movie_path != "":
+        _update_video_status()
 
 func _update_field_parity() -> void:
     # Reversing an even-height raster also exchanges odd and even lines.
@@ -1159,7 +1173,6 @@ func _show_video(packet: Dictionary, preceding: Dictionary = {}) -> void:
         sideways_input = sideways
         previous = -1
         _apply_crt_rotation()
-        _update_tv_layout()
     current_field = int(packet.parity)
     var has_previous := current_field >= 0 and previous == (current_field ^ 1)
     if current_field >= 0:
@@ -1180,10 +1193,16 @@ func _show_video(packet: Dictionary, preceding: Dictionary = {}) -> void:
     last_video_pts = float(packet.pts)
     display_material.set_shader_parameter("actual_interlaced", current_field >= 0)
     _update_field_parity()
+    last_deinterlaced = packet.get("deinterlaced", false)
+    _update_video_status()
+
+func _update_video_status() -> void:
     var mode_text := "420i / %.2f fields/s" % (fps * 2.0) if current_field >= 0 else "420p / %.2f fps" % fps
-    if packet.get("deinterlaced", false):
+    if last_deinterlaced:
         mode_text = UI.text("420p / %.2f fps（解除）") % (fps * 2.0)
-    var status_format := UI.text("%s — %s / 縦長") if portrait_aspect > 0.0 else UI.text("%s — %s / 中央4:3")
+    var status_format := UI.text("%s — %s / 中央4:3")
+    if portrait_aspect > 0.0:
+        status_format = UI.text("%s — %s / 縦長") if display_turn != 0 else UI.text("%s — %s / 横倒し")
     status_label.text = status_format % [playlist.names[movie_path], mode_text]
     var refresh := DisplayServer.screen_get_refresh_rate(get_window().current_screen)
     if current_field >= 0 and refresh > 0 and refresh + 0.1 < fps * 2.0:
@@ -1252,13 +1271,15 @@ func _update_tv_layout() -> void:
     var margin := clampf(minf(view_area.size.x, view_area.size.y) * 0.06, 8.0, 160.0) if bool(param_values.get("bezel_enabled", false)) else 0.0
     var inset := 0.0 if screen_check.button_pressed and margin == 0.0 else margin + 4.0
     var available := (view_area.size - Vector2.ONE * inset * 2.0).max(Vector2.ONE)
-    var display_size := Vector2(portrait_aspect, 1.0) if portrait_aspect > 0.0 else Vector2(VIDEO_SIZE)
+    var display_size := Vector2(VIDEO_SIZE)
+    if portrait_aspect > 0.0 and decoder_orientation != "off":
+        display_size = Vector2(portrait_aspect, 1.0) if display_turn != 0 else Vector2(1.0, portrait_aspect)
     tv_display.size = display_size * minf(available.x / display_size.x, available.y / display_size.y)
     tv_display.position = view_area.position + (view_area.size - tv_display.size) * 0.5
     if progress_panel != null:
         overlay_controls.visible = screen_check.button_pressed or get_window().mode == Window.MODE_FULLSCREEN
         var bar_height := 74.0 if overlay_controls.visible else 36.0
-        var bar_width := minf(1100, (view_area.size.x if portrait_aspect > 0.0 else tv_display.size.x) - 24)
+        var bar_width := minf(1100, (view_area.size.x if display_turn != 0 else tv_display.size.x) - 24)
         progress_panel.size = Vector2(bar_width, bar_height)
         progress_panel.position = tv_display.position + Vector2((tv_display.size.x - bar_width) * 0.5, tv_display.size.y - bar_height - 12)
         command_label.position = tv_display.position + Vector2(12, 12)
@@ -1266,7 +1287,7 @@ func _update_tv_layout() -> void:
     capture_view.position = Vector2.ZERO
     capture_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
     bezel_rect.size = win_size
-    var raster_size := Vector2(tv_display.size.y, tv_display.size.x) if portrait_aspect > 0.0 else tv_display.size
+    var raster_size := Vector2(tv_display.size.y, tv_display.size.x) if display_turn != 0 else tv_display.size
     display_material.set_shader_parameter("output_size", raster_size)
     bezel_material.set_shader_parameter("window_size", win_size)
     bezel_material.set_shader_parameter("screen_rect", Vector4(tv_display.position.x / win_size.x, tv_display.position.y / win_size.y, tv_display.size.x / win_size.x, tv_display.size.y / win_size.y))
@@ -1401,9 +1422,9 @@ func _save_settings() -> void:
         _remember_window()
         file.store_string(JSON.stringify({"version": 2, "params": param_values, "volume": volume_value,
             "field_order": field_order, "deinterlace": deinterlace_check.button_pressed,
-            "portrait_clockwise": clockwise_check.button_pressed,
-            "portrait_mode": PORTRAIT_MODES[portrait_select.selected],
-            "rotation_disabled": rotation_disabled,
+            "portrait_clockwise": preferred_clockwise,
+            "portrait_sideways": sideways_check.button_pressed,
+            "portrait_mode": "off" if rotation_disabled else "auto",
             "window_position": [windowed_position.x, windowed_position.y],
             "window_size": [windowed_size.x, windowed_size.y]}, "  "))
 
@@ -1415,9 +1436,10 @@ func _load_settings() -> void:
         return
     field_order = str(parsed.get("field_order", "auto"))
     deinterlace_check.set_pressed_no_signal(bool(parsed.get("deinterlace", false)))
-    clockwise_check.set_pressed_no_signal(bool(parsed.get("portrait_clockwise", true)))
+    preferred_clockwise = bool(parsed.get("portrait_clockwise", true))
+    sideways_check.set_pressed_no_signal(bool(parsed.get("portrait_sideways", false)))
     var saved_mode := str(parsed.get("portrait_mode", "auto"))
-    _select_portrait_mode("off" if parsed.get("rotation_disabled", saved_mode == "off") else saved_mode)
+    _select_portrait_mode("off" if parsed.get("rotation_disabled", saved_mode == "off") else "auto")
     var values = parsed.get("params", {})
     if values is Dictionary:
         if values.has("reflection_amount"):

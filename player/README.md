@@ -1,4 +1,4 @@
-# TurnTVPlayer v1.2.6
+# TurnTVPlayer
 
 TurnTVのNTSC/RF・CRT表現と映り込み付きベゼルを継承した動画プレーヤーです。
 TurnTVリポジトリ内の別アプリとして追加しています。TurnTV本体は従来の画面キャプチャ用です。
@@ -19,29 +19,26 @@ ZIPをすべて展開し、`turnTVPlayer.exe`、`turntv_decoder.exe`、`turntv.d
 
 ### Portrait video and CRT rotation
 
-Open **Picture → Portrait mode**. By default, **Auto** checks the orientation when you open a video file. **Always portrait** and **180°** apply to the current file, including pauses, seeks and loops. The controls always stay upright.
+Under **Picture → CRT rotation**, choose **Auto** to detect orientation when opening a file. **Off** keeps the original 4:3 crop and disables both rotations until you select Auto. **90° clockwise**, **90° counterclockwise** and **180°** override the current file. Controls always stay upright.
 
-| Mode | Picture |
-| --- | --- |
-| Auto | Fits the entire portrait frame at its original aspect ratio. Landscape videos use a centered 4:3 crop. |
-| Always portrait | Turns a sideways recording upright even when the file has no rotation metadata. |
-| Off | Skips both rotations and uses the centered 4:3 crop. This remains the default across files and restarts until you select **Auto**. |
-| 180° | Displays the centered 4:3 picture upside down. |
-
-**Process portrait video clockwise** is on by default. It puts the CRT’s right edge at the top when checked, or its left edge at the top when unchecked. Auto remembers this choice for each Windows account. For a sideways recording, switch this setting if the picture is upside down.
+- **Show portrait videos sideways** is off by default. Turn it on to keep the whole portrait picture on its side. Turn it off to restore the upright picture. Landscape videos ignore this checkbox.
+- Choosing either 90° direction also saves your preferred direction for Auto under your Windows account. The default is clockwise.
+- For a sideways recording stored as landscape video, use either 90° direction to turn it upright. **180°** displays the centered 4:3 picture upside down.
 
 ### 縦長動画とブラウン管回転
 
-「映像調整」→「ブラウン管回転」で設定します。初期設定では動画ファイルを開くときに向きを自動判定します。「常に縦長」と「180°」は、一時停止・シーク・リピートをしても次のファイルを開くまで有効です。操作画面はどの設定でも回転しません。
+「映像調整」→「ブラウン管回転」で設定します。動画を開くと通常は「自動判定」または「無効」になります。操作画面は回転しません。
 
-| 設定 | 映像の表示 |
+| 設定 | 動作 |
 | --- | --- |
-| 自動判定 | 縦長動画は元の縦横比を保って全体を表示し、横長動画は中央を4:3に切り出します。 |
-| 常に縦長 | 回転情報がなく、横倒しで再生される動画を縦向きにします。 |
-| 無効 | 回転を行わず中央4:3で表示します。次の動画を開いても再起動しても、「自動判定」を選ぶまで無効のままです。 |
+| 自動判定 | ファイルを開いたときに縦横比を判定します。縦長なら全体を表示し、横長なら中央4:3を表示します。 |
+| 無効 | 内部回転と表示時の逆回転を止めて中央4:3で表示します。「自動判定」を選ぶまで、再起動しても無効のままです。 |
+| 右90°・左90° | 縦長動画は処理方向を選択します。横長動画は映像を指定方向に回して表示します。 |
 | 180° | 中央4:3の映像を上下逆のまま表示します。 |
 
-「縦長動画を右回りに処理」は初期設定でオンです。オンにするとブラウン管の右端が上に、オフにすると左端が上になります。Windowsユーザーごとに選んだ向きを記憶し、次回の自動判定に使います。「常に縦長」で映像が上下逆になった場合も、この項目で向きを切り替えられます。
+「縦長を横に倒す」は初期設定でオフです。オンなら縦長動画を横倒しのまま、オフなら正立させて表示します。横長動画や「無効」「180°」の表示には影響しません。
+
+手動の角度指定は次のファイルを開くまで有効です。最後に選んだ右90°・左90°の向きはWindowsユーザーごとに記憶し、次回の自動判定でも使います。初期設定は右90°です。
 
 ## IPTV / Playlists
 
