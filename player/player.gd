@@ -1110,7 +1110,7 @@ func _apply_crt_rotation() -> void:
     var turn := 0
     var reverse := false
     if PORTRAIT_MODES[portrait_select.selected] == "180":
-        turn = 2
+        # Leave the picture upside down. Only quarter-turns need a shader correction.
         reverse = true
     elif portrait_aspect > 0.0 and decoder_orientation != "off":
         turn = 1 if clockwise_check.button_pressed else -1

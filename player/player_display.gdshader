@@ -171,9 +171,7 @@ float crt_corner_alpha(vec2 uv) {
 
 // Map the upright display back into the rotated CRT raster, including scanlines.
 void vertex() {
-    if (portrait_turn == 2) {
-        UV = vec2(1.0) - UV;
-    } else if (portrait_turn > 0) {
+    if (portrait_turn > 0) {
         UV = vec2(1.0 - UV.y, UV.x);
     } else if (portrait_turn < 0) {
         UV = vec2(UV.y, 1.0 - UV.x);
