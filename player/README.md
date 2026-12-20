@@ -21,7 +21,7 @@ ZIPをすべて展開し、`turnTVPlayer.exe`、`turntv_decoder.exe`、`turntv.d
 
 Under **Picture → CRT rotation**, choose **Auto** to detect orientation when opening a file. **Off** keeps the original 4:3 crop and disables both rotations until you select Auto. **90° clockwise**, **90° counterclockwise** and **180°** override the current file. Controls always stay upright.
 
-- **Show portrait videos sideways** is off by default. Turn it on to keep the whole portrait picture on its side. Turn it off to restore the upright picture. Landscape videos ignore this checkbox.
+- **Show portrait videos sideways** defaults to **Auto**. In Auto, portrait videos stay upright until you explicitly select a 90° rotation. **On** keeps them sideways and **Off** keeps them upright. This setting does not affect landscape videos or override CRT rotation set to Off or 180°.
 - Choosing either 90° direction also saves your preferred direction for Auto under your Windows account. The default is clockwise.
 - For a sideways recording stored as landscape video, use either 90° direction to turn it upright. **180°** displays the centered 4:3 picture upside down.
 
@@ -36,7 +36,13 @@ Under **Picture → CRT rotation**, choose **Auto** to detect orientation when o
 | 右90°・左90° | 縦長動画は処理方向を選択します。横長動画は映像を指定方向に回して表示します。 |
 | 180° | 中央4:3の映像を上下逆のまま表示します。 |
 
-「縦長を横に倒す」は初期設定でオフです。オンなら縦長動画を横倒しのまま、オフなら正立させて表示します。横長動画や「無効」「180°」の表示には影響しません。
+「縦長を横に倒す」は次の3種類です。横長動画には影響しません。「ブラウン管回転」が「無効」または「180°」のときは、そちらを優先します。
+
+| 縦長を横に倒す | 縦長動画の表示 |
+| --- | --- |
+| 自動（初期設定） | 通常は正立し、右90°・左90°を手動で指定したときだけ横倒しにします。 |
+| 無効 | 正立表示にします。右90°・左90°は内部の処理方向にだけ反映します。 |
+| 有効 | 全体を横倒しのまま表示します。 |
 
 手動の角度指定は次のファイルを開くまで有効です。最後に選んだ右90°・左90°の向きはWindowsユーザーごとに記憶し、次回の自動判定でも使います。初期設定は右90°です。
 

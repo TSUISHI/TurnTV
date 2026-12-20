@@ -80,7 +80,8 @@ var save_preset_button: Button
 var click_timer: Timer
 var screen_check: CheckBox
 var deinterlace_check: CheckBox
-var sideways_check: CheckBox
+const SIDEWAYS_MODES := ["auto", "off", "on"]
+var sideways_select: OptionButton
 var previous_window_mode := Window.MODE_WINDOWED
 var windowed_position := Vector2i.ZERO
 var windowed_size := Vector2i(840, 730)
@@ -169,7 +170,6 @@ func _ready() -> void:
     click_timer = Timer.new()
     screen_check = CheckBox.new()
     deinterlace_check = CheckBox.new()
-    sideways_check = CheckBox.new()
     const EXTENSION := "res://player/native/bin/turntv.gdextension"
     if not ClassDB.class_exists("TurnTVReceiver") and FileAccess.file_exists(EXTENSION):
         GDExtensionManager.load_extension(EXTENSION)
@@ -230,7 +230,7 @@ func _save_user_preset() -> void:
             preset.set_value("video", key, param_values[key])
     preset.set_value("playback", "deinterlace", deinterlace_check.button_pressed)
     preset.set_value("playback", "portrait_clockwise", preferred_clockwise)
-    preset.set_value("playback", "portrait_sideways", sideways_check.button_pressed)
+    preset.set_value("playback", "portrait_sideways", SIDEWAYS_MODES[sideways_select.selected])
     preset.set_value("playback", "portrait_mode", PORTRAIT_MODES[portrait_select.selected])
     # Only replace the favorite after the new file has been written.
     var path := ProjectSettings.globalize_path(USER_PRESET)
@@ -262,7 +262,7 @@ func _restore_user_preset() -> void:
     var old_mode := portrait_select.selected
     var old_deinterlace := deinterlace_check.button_pressed
     preferred_clockwise = preset.get_value("playback", "portrait_clockwise", preferred_clockwise)
-    sideways_check.set_pressed_no_signal(preset.get_value("playback", "portrait_sideways", sideways_check.button_pressed))
+    _restore_sideways_mode(preset.get_value("playback", "portrait_sideways", SIDEWAYS_MODES[sideways_select.selected]))
     var restart := _select_portrait_mode(preset.get_value("playback", "portrait_mode", PORTRAIT_MODES[old_mode]))
     deinterlace_check.set_pressed_no_signal(preset.get_value("playback", "deinterlace", old_deinterlace))
     if decoder_pid > 0 and (restart or old_deinterlace != deinterlace_check.button_pressed):
@@ -284,9 +284,28 @@ func _select_portrait_mode(value: String) -> bool:
         _:
             rotation_disabled = value == "off"
             decoder_orientation = "off" if rotation_disabled else "auto"
-    sideways_check.disabled = decoder_orientation == "off"
+    sideways_select.disabled = decoder_orientation == "off"
     _apply_crt_rotation()
     return previous != decoder_orientation
+
+func _restore_sideways_mode(value: Variant) -> void:
+    # Earlier settings and presets used a checkbox.
+    if value is bool:
+        value = "on" if value else "off"
+    sideways_select.select(maxi(0, SIDEWAYS_MODES.find(value)))
+
+func _rotation_option(vbox: VBoxContainer, title: String, choices: Array) -> OptionButton:
+    var row := HBoxContainer.new()
+    vbox.add_child(row)
+    var label := Label.new()
+    label.text = UI.text(title)
+    row.add_child(label)
+    var selector := OptionButton.new()
+    selector.focus_mode = Control.FOCUS_NONE
+    for choice in choices:
+        selector.add_item(UI.text(choice))
+    row.add_child(selector)
+    return selector
 
 func _build_extra_options(vbox: VBoxContainer) -> void:
     screen_check.text = UI.text("画面全体表示")
@@ -303,31 +322,21 @@ func _build_extra_options(vbox: VBoxContainer) -> void:
             seek_to(position_seconds)
     )
     vbox.add_child(deinterlace_check)
-    var portrait_row := HBoxContainer.new()
-    vbox.add_child(portrait_row)
-    var portrait_label := Label.new()
-    portrait_label.text = UI.text("ブラウン管回転")
-    portrait_row.add_child(portrait_label)
-    portrait_select = OptionButton.new()
-    portrait_select.focus_mode = Control.FOCUS_NONE
-    for label in ["自動判定", "無効", "右90°", "左90°", "180°"]:
-        portrait_select.add_item(UI.text(label))
+    portrait_select = _rotation_option(vbox, "ブラウン管回転", ["自動判定", "無効", "右90°", "左90°", "180°"])
     portrait_select.item_selected.connect(func(index: int):
         var restart := _select_portrait_mode(PORTRAIT_MODES[index])
         _save_settings()
         if restart and decoder_pid > 0:
             seek_to(position_seconds)
     )
-    portrait_row.add_child(portrait_select)
     portrait_select.tooltip_text = UI.text("右90°・左90°で選んだ向きは、次回の自動判定でも使われます。")
-    sideways_check.text = UI.text("縦長を横に倒す")
-    sideways_check.tooltip_text = UI.text("縦長動画を横倒しのまま表示します。オフにすると正立表示に戻ります。")
-    sideways_check.focus_mode = Control.FOCUS_NONE
-    sideways_check.toggled.connect(func(_enabled: bool):
+    sideways_select = _rotation_option(vbox, "縦長を横に倒す", ["自動", "無効", "有効"])
+    sideways_select.tooltip_text = UI.text("自動では、右90°・左90°を手動で選んだときだけ横倒しにします。")
+    sideways_select.item_selected.connect(func(index: int):
+        sideways_select.select(index)
         _apply_crt_rotation()
         _save_settings()
     )
-    vbox.add_child(sideways_check)
     super._build_param_row(vbox, {"name": "interlace_dim", "label": UI.text("前フィールドの明るさ"),
         "min": 0.0, "max": 1.0, "step": 0.01})
     param_controls.interlace_dim.tooltip_text = UI.text("0で消灯、1で現在のフィールドと同じ明るさ。420i表示時のみ有効です。")
@@ -1130,7 +1139,8 @@ func _upload_field(packet: Dictionary) -> void:
         field_textures[parity].update(packet.image)
 
 func _apply_crt_rotation() -> void:
-    var reverse: bool = PORTRAIT_MODES[portrait_select.selected] == "180"
+    var mode: String = PORTRAIT_MODES[portrait_select.selected]
+    var reverse := mode == "180"
     display_turn = 0
     if portrait_aspect > 0.0 and decoder_orientation != "off":
         var direction := 1 if preferred_clockwise else -1
@@ -1140,7 +1150,8 @@ func _apply_crt_rotation() -> void:
         else:
             # The decoder supplies a clockwise raster. Two flips make it CCW.
             reverse = not preferred_clockwise
-            if not sideways_check.button_pressed:
+            var sideways: String = SIDEWAYS_MODES[sideways_select.selected]
+            if sideways == "off" or (sideways == "auto" and mode == "auto"):
                 display_turn = direction
     capture_view.flip_h = reverse
     capture_view.flip_v = reverse
@@ -1423,7 +1434,7 @@ func _save_settings() -> void:
         file.store_string(JSON.stringify({"version": 2, "params": param_values, "volume": volume_value,
             "field_order": field_order, "deinterlace": deinterlace_check.button_pressed,
             "portrait_clockwise": preferred_clockwise,
-            "portrait_sideways": sideways_check.button_pressed,
+            "portrait_sideways": SIDEWAYS_MODES[sideways_select.selected],
             "portrait_mode": "off" if rotation_disabled else "auto",
             "window_position": [windowed_position.x, windowed_position.y],
             "window_size": [windowed_size.x, windowed_size.y]}, "  "))
@@ -1437,7 +1448,7 @@ func _load_settings() -> void:
     field_order = str(parsed.get("field_order", "auto"))
     deinterlace_check.set_pressed_no_signal(bool(parsed.get("deinterlace", false)))
     preferred_clockwise = bool(parsed.get("portrait_clockwise", true))
-    sideways_check.set_pressed_no_signal(bool(parsed.get("portrait_sideways", false)))
+    _restore_sideways_mode(parsed.get("portrait_sideways", "auto"))
     var saved_mode := str(parsed.get("portrait_mode", "auto"))
     _select_portrait_mode("off" if parsed.get("rotation_disabled", saved_mode == "off") else "auto")
     var values = parsed.get("params", {})
