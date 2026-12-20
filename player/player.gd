@@ -283,7 +283,7 @@ func _build_extra_options(vbox: VBoxContainer) -> void:
     var portrait_row := HBoxContainer.new()
     vbox.add_child(portrait_row)
     var portrait_label := Label.new()
-    portrait_label.text = UI.text("縦長表示")
+    portrait_label.text = UI.text("ブラウン管回転")
     portrait_row.add_child(portrait_label)
     portrait_select = OptionButton.new()
     portrait_select.focus_mode = Control.FOCUS_NONE

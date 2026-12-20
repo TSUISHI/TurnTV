@@ -23,7 +23,7 @@ const ENGLISH := {
     "ウィンドウ枠と操作バーを隠します。Escで元に戻ります。": "Hide the window frame and controls. Press Esc to return.",
     "インターレース解除": "Deinterlace",
     "縦長動画を右回りに処理": "Process portrait video clockwise",
-    "縦長表示": "Portrait mode",
+    "ブラウン管回転": "Portrait mode",
     "自動判定": "Auto",
     "常に縦長": "Always portrait",
     "無効": "Off",
