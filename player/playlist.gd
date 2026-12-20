@@ -5,7 +5,7 @@ signal play_requested(source: String)
 signal current_removed
 signal browse_requested
 
-const UI := preload("res://player/ui_language.gd")
+const UI := preload("res://ui_language.gd")
 const STORE := "user://turntvplayer_playlist.json"
 const LIMIT := 16 * 1024 * 1024
 var entries: Array[String] = []

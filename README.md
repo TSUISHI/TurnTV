@@ -11,9 +11,9 @@ English | [日本語](README_ja.md)
 | App | Use it to | Download |
 |---|---|---|
 | **TurnTVPlayer** | Watch IPTV and play local videos | [Download TurnTVPlayer v1.2.7 (ZIP)](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.7/turnTVPlayer-Windows-x64.zip) |
-| **TurnTV** | View a live area of your desktop | [Download TurnTV v1.0.3 (EXE)](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.3/TurnTV_v1.0.3.exe) |
+| **TurnTV** | View a live area of your desktop | [Download TurnTV v1.0.4 (EXE)](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.4/TurnTV_v1.0.4.exe) |
 
-[TurnTVPlayer release notes and SHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.2.7) · [TurnTV release notes](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.3)
+[TurnTVPlayer release notes and SHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.2.7) · [TurnTV release notes](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.4)
 
 **TurnTVPlayer v1.2.7 ZIP — SHA-256**
 
@@ -23,7 +23,7 @@ English | [日本語](README_ja.md)
 
 **Previous TurnTVPlayer versions (Windows x64 ZIP)**  [v1.2.6](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.6/turnTVPlayer-Windows-x64.zip) · [v1.2.5](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.5/turnTVPlayer-Windows-x64.zip) · [v1.2.4](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) · [v1.2.3](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) · [v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) · [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) · [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) · [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
 
-**Previous TurnTV release (Windows x64 EXE)**  [v1.0.2](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.2/TurnTV_v1.0.2.exe)
+**Previous TurnTV releases (Windows x64 EXE)**  [v1.0.3](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.3/TurnTV_v1.0.3.exe) · [v1.0.2](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.2/TurnTV_v1.0.2.exe)
 
 ## TurnTVPlayer
 
@@ -123,11 +123,13 @@ To rebuild the native extension, install Git and Visual Studio C++ build tools, 
 
 ### Preview a desktop region
 
-Download [TurnTV v1.0.3 for Windows x64](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.3) and run `TurnTV_v1.0.3.exe`. This standalone executable is the desktop capture app. To run it from source, use `godot --path .`.
+Download [TurnTV v1.0.4 for Windows x64](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.4) and run `TurnTV_v1.0.4.exe`. This standalone executable is the desktop capture app. To run it from source, use `godot --path .`.
 
 When the desktop dims, drag a rectangle around the area you want to watch. The selected region updates live in a separate CRT window.
 
-If the region lies inside an application window, such as an icon in another app, it follows that window when you move it. To capture a fixed screen position, turn off **アプリ設定 → 映す範囲をウィンドウに追従**. TurnTV ignores the desktop wallpaper and the taskbar. TurnTV v1.0.3 tracks windows directly without starting PowerShell. On first use, it extracts the bundled tracking DLL to your user profile.
+TurnTV uses Japanese when the Windows display language is Japanese and English otherwise.
+
+If the region lies inside an application window, such as an icon in another app, it follows that window when you move it. To capture a fixed screen position, turn off **App Settings → Follow Window**. TurnTV ignores the desktop wallpaper and the taskbar. TurnTV v1.0.3 and later track windows directly without starting PowerShell. On first use, it extracts the bundled tracking DLL to your user profile.
 
 | Input | Action |
 |---|---|
@@ -139,19 +141,19 @@ If the region lies inside an application window, such as an icon in another app,
 | Right click | Open or close the settings panel |
 | Top-right X or Esc | Save settings and exit |
 
-The reflective bezel is off by default in TurnTV. Enable it under **アプリ設定 → ベゼル表示（映り込み）**. The [English specification](SPEC_TurnTV.md) and [Japanese specification](SPEC_Turn_ja.md) describe desktop capture in detail.
+The reflective bezel is off by default in TurnTV. Enable it under **App Settings → Reflective Bezel**. The [English specification](SPEC_TurnTV.md) and [Japanese specification](SPEC_Turn_ja.md) describe desktop capture in detail.
 
 <details>
-<summary>Verify TurnTV_v1.0.3.exe with PowerShell</summary>
+<summary>Verify TurnTV_v1.0.4.exe with PowerShell</summary>
 
 ```powershell
-Get-FileHash TurnTV_v1.0.3.exe -Algorithm SHA256
+Get-FileHash TurnTV_v1.0.4.exe -Algorithm SHA256
 ```
 
 The SHA-256 hash below applies only to the desktop capture executable.
 
 ```text
-2E1927E2BC4A9160652DF54168C264070B3E07E3FABEC38E258AABEAC1B1C3E8
+B4642813DAA7214E4987FDC90EAC500AAE978AD33FE1B7C84A919D81022FEDDD
 ```
 
 </details>

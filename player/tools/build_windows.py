@@ -44,7 +44,7 @@ def main():
             '--specpath', work, repo / 'player/backend/decoder.py')
         project = work / 'project'
         project.mkdir()
-        for name in ['main.gd', 'main.gd.uid', 'main.tscn', 'window_tracker.gd', 'crt_signal.gdshader',
+        for name in ['main.gd', 'main.gd.uid', 'ui_language.gd', 'main.tscn', 'window_tracker.gd', 'crt_signal.gdshader',
                      'crt_signal.gdshader.uid', 'crt_display.gdshader', 'bezel.gdshader',
                      'icon.svg']:
             shutil.copy2(repo / name, project / name)

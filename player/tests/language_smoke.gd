@@ -1,6 +1,6 @@
 extends SceneTree
 
-const UI := preload("res://player/ui_language.gd")
+const UI := preload("res://ui_language.gd")
 var failures := 0
 var japanese_text := RegEx.new()
 
@@ -36,6 +36,18 @@ func run() -> void:
     var locale := OS.get_cmdline_user_args()[0]
     UI.japanese = UI.is_japanese(locale)
     var ja := locale in ["ja", "ja_JP", "ja-JP"]
+    # Build the capture controls without starting desktop capture or loading settings.
+    var tv = load("res://main.tscn").instantiate()
+    tv._init_param_values()
+    tv._build_pipeline()
+    tv._build_close_button()
+    tv._build_param_panel()
+    check(tv.close_button.tooltip_text == ("終了" if ja else "Exit"), "TurnTV exit")
+    check(tv.param_controls.follow_window.get_parent().get_child(0).text == ("映す範囲をウィンドウに追従" if ja else "Follow Window"), "Window tracking")
+    check(tv.param_controls.mask_type.get_item_text(1) == ("スロットマスク" if ja else "Slot Mask"), "TurnTV mask")
+    if not ja:
+        inspect_labels(tv)
+    tv.free()
     var player = load("res://player/player.tscn").instantiate()
     root.add_child(player)
     await process_frame

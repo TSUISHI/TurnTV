@@ -9,6 +9,8 @@ extends Control
 #   Stage1 SubViewport(crt_signal.gdshader) → Stage2 ColorRect(crt_display.gdshader)
 # ═══════════════════════════════════════════════════════════════════════════════
 
+const UI := preload("res://ui_language.gd")
+
 enum Mode { SELECT, TV }
 
 const SETTINGS_PATH: String = "user://turntv_settings.json"  # 設定保存先です。
@@ -399,7 +401,7 @@ func _build_pipeline() -> void:
 func _build_close_button() -> void:
     close_button = Button.new()
     close_button.text = "✕"
-    close_button.tooltip_text = "終了"
+    close_button.tooltip_text = UI.text("終了")
     close_button.custom_minimum_size = Vector2(32, 32)
     close_button.anchor_left = 1.0
     close_button.anchor_right = 1.0
@@ -418,7 +420,7 @@ func _build_extra_options(_vbox: VBoxContainer) -> void:
 
 
 # 右クリックで開くパラメータ調節パネルを作ります。
-func _build_param_panel() -> void:
+func _build_param_panel(panel_title: String = "TVパラメータ調節（右クリックで閉じる）", source_action: String = "矩形を再選択") -> void:
     param_panel = PanelContainer.new()
     param_panel.visible = false
     param_panel.anchor_left = 1.0
@@ -439,23 +441,23 @@ func _build_param_panel() -> void:
     scroll.add_child(vbox)
 
     var title: Label = Label.new()
-    title.text = "TVパラメータ調節（右クリックで閉じる）"
+    title.text = UI.text(panel_title)
     vbox.add_child(title)
 
     var button_row: HBoxContainer = HBoxContainer.new()
     vbox.add_child(button_row)
     var reselect_button: Button = Button.new()
-    reselect_button.text = "矩形を再選択"
+    reselect_button.text = UI.text(source_action)
     reselect_button.pressed.connect(func() -> void: enter_select_mode())
     button_row.add_child(reselect_button)
     var reset_button: Button = Button.new()
-    reset_button.text = "既定値に戻す"
+    reset_button.text = UI.text("既定値に戻す")
     reset_button.pressed.connect(_reset_params_to_default)
     button_row.add_child(reset_button)
 
     _build_extra_options(vbox)
     var preset_label: Label = Label.new()
-    preset_label.text = "映像プリセット（適用後も個別調整できます）"
+    preset_label.text = UI.text("映像プリセット（適用後も個別調整できます）")
     vbox.add_child(preset_label)
     var preset_row: HBoxContainer = HBoxContainer.new()
     vbox.add_child(preset_row)
@@ -468,14 +470,14 @@ func _build_param_panel() -> void:
     rf_button.pressed.connect(func() -> void: _apply_preset(PRESET_FAMICOM_RF))
     preset_row.add_child(rf_button)
     var lightweight_button: Button = Button.new()
-    lightweight_button.text = "軽量"
+    lightweight_button.text = UI.text("軽量")
     lightweight_button.pressed.connect(func() -> void: _apply_preset(PRESET_LIGHTWEIGHT))
     preset_row.add_child(lightweight_button)
 
     for def in PARAM_DEFS:
         if def.has("section"):
             var section_label: Label = Label.new()
-            section_label.text = "── " + def["section"] + " ──"
+            section_label.text = "── " + UI.text(def["section"]) + " ──"
             section_label.modulate = Color(1.0, 0.85, 0.4)
             vbox.add_child(section_label)
             continue
@@ -492,8 +494,8 @@ func _build_param_row(vbox: VBoxContainer, def: Dictionary) -> void:
     var row: HBoxContainer = HBoxContainer.new()
     vbox.add_child(row)
     var label: Label = Label.new()
-    label.text = def["label"]
-    label.custom_minimum_size = Vector2(168, 0)
+    label.text = UI.text(def["label"])
+    label.custom_minimum_size = Vector2(168 if UI.japanese else 186, 0)
     label.clip_text = true
     row.add_child(label)
 
@@ -508,7 +510,7 @@ func _build_param_row(vbox: VBoxContainer, def: Dictionary) -> void:
     elif param_type == "enum":
         var option: OptionButton = OptionButton.new()
         for item_text in def["items"]:
-            option.add_item(item_text)
+            option.add_item(UI.text(item_text))
         option.select(int(param_values[param_name]))
         option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         option.item_selected.connect(func(index: int) -> void: _apply_param(param_name, index))
@@ -1019,7 +1021,7 @@ func _draw() -> void:
         # 上部の移動用グラブバー（疑似タイトルバー）です。ここを左ドラッグでウィンドウ移動できます。
         draw_rect(Rect2(0, 0, size.x, TOP_BAR_HEIGHT), Color(0.12, 0.12, 0.15, 0.85))
         var font: Font = get_theme_default_font()
-        draw_string(font, Vector2(10, TOP_BAR_HEIGHT - 8), "≡ TurnTV ─ この帯をドラッグでウィンドウ移動",
+        draw_string(font, Vector2(10, TOP_BAR_HEIGHT - 8), UI.text("≡ TurnTV ─ この帯をドラッグでウィンドウ移動"),
                 HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.75, 0.75, 0.8))
 
 
@@ -1044,7 +1046,7 @@ func _draw_select_overlay() -> void:
         draw_string(font, r.position + Vector2(4, -8), size_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(1.0, 1.0, 0.4))
     else:
         draw_rect(Rect2(Vector2.ZERO, size), dim)
-        var message: String = "ドラッグでTV表示する矩形を選択してください（ESC=キャンセル）"
+        var message: String = UI.text("ドラッグでTV表示する矩形を選択してください（ESC=キャンセル）")
         var text_width: float = font.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
         var text_pos: Vector2 = Vector2((size.x - text_width) * 0.5, size.y * 0.5)
         draw_string(font, text_pos + Vector2(1, 1), message, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0, 0, 0, 0.8))

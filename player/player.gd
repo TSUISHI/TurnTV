@@ -1,7 +1,6 @@
 extends "res://main.gd"
 ## Video front end. Shares TurnTV's complete NTSC/CRT controls and bezel pipeline.
 
-const UI := preload("res://player/ui_language.gd")
 const PLAYER_SETTINGS := "user://turntvplayer_settings.json"
 const USER_PRESET := "user://turntvplayer_preset.cfg"
 const OVERLAY_DELAY_MS := 300
@@ -193,9 +192,7 @@ func _ready() -> void:
     bezel_material.set_shader_parameter("reflection_min_luma", 0.035)
     bezel_material.set_shader_parameter("reflection_outer_darkening", 0.5)
     display_material.shader = load("res://player/player_display.gdshader")
-    _build_param_panel()
-    # The inherited reselect action opens a movie in this application.
-    _localize_picture_panel(param_panel)
+    _build_param_panel("映像調整（右クリックで閉じる）", "動画を開く")
     _build_player_ui()
     # Wait for the second press before changing the playback clock.
     click_timer.one_shot = true
@@ -337,7 +334,7 @@ func _build_extra_options(vbox: VBoxContainer) -> void:
         _apply_crt_rotation()
         _save_settings()
     )
-    super._build_param_row(vbox, {"name": "interlace_dim", "label": UI.text("前フィールドの明るさ"),
+    super._build_param_row(vbox, {"name": "interlace_dim", "label": "前フィールドの明るさ",
         "min": 0.0, "max": 1.0, "step": 0.01})
     param_controls.interlace_dim.tooltip_text = UI.text("0で消灯、1で現在のフィールドと同じ明るさ。420i表示時のみ有効です。")
 
@@ -346,7 +343,7 @@ func _build_param_row(vbox: VBoxContainer, definition: Dictionary) -> void:
         return
     super._build_param_row(vbox, definition)
     if definition["name"] == "bezel_enabled":
-        super._build_param_row(vbox, {"name": "reflection_amount", "label": UI.text("映り込みの不透明度"),
+        super._build_param_row(vbox, {"name": "reflection_amount", "label": "映り込みの不透明度",
             "min": 0.0, "max": 1.0, "step": 0.01})
 
 func _apply_param(param_name: String, value) -> void:
@@ -357,25 +354,6 @@ func _apply_param(param_name: String, value) -> void:
         bezel_material.set_shader_parameter(param_name, param_values.reflection_amount)
         return
     super._apply_param(param_name, value)
-
-func _localize_picture_panel(node: Node) -> void:
-    # The capture app and player share the same controls and parameter keys.
-    if node is OptionButton:
-        for index in node.item_count:
-            node.set_item_text(index, UI.text(node.get_item_text(index)))
-    elif node is Button:
-        node.text = UI.text("動画を開く" if node.text == "矩形を再選択" else node.text)
-    elif node is Label:
-        if node.text == "TVパラメータ調節（右クリックで閉じる）":
-            node.text = UI.text("映像調整（右クリックで閉じる）")
-        elif node.text.begins_with("── "):
-            node.text = "── " + UI.text(node.text.trim_prefix("── ").trim_suffix(" ──")) + " ──"
-        else:
-            node.text = UI.text(node.text)
-            if node.clip_text and not UI.japanese:
-                node.custom_minimum_size.x = 186
-    for child in node.get_children():
-        _localize_picture_panel(child)
 
 func _button(parent: Node, text_value: String, action: Callable) -> Button:
     var button := Button.new()

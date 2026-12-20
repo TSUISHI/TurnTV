@@ -1,5 +1,5 @@
 extends RefCounted
-## Player-only UI strings. Keep filenames, station names and saved values unchanged.
+## Shared TurnTV and TurnTVPlayer UI strings. Keep filenames, station names and saved values unchanged.
 
 static var japanese := is_japanese(OS.get_locale())
 
@@ -10,6 +10,18 @@ static func text(source: String) -> String:
     return source if japanese else ENGLISH.get(source, source)
 
 const ENGLISH := {
+    "終了": "Exit",
+    "TVパラメータ調節（右クリックで閉じる）": "TV Settings (right-click to close)",
+    "矩形を再選択": "Reselect Area",
+    "≡ TurnTV ─ この帯をドラッグでウィンドウ移動": "≡ TurnTV ─ Drag here to move",
+    "ドラッグでTV表示する矩形を選択してください（ESC=キャンセル）": "Drag to select the capture area (Esc to cancel)",
+    "480i風表示": "Simulate 480i",
+    "480i減光": "480i Dimming",
+    "480i上下揺れ[px]": "480i Bob (px)",
+    "映す範囲をウィンドウに追従": "Follow Window",
+    "キャプチャ間隔[フレーム]": "Capture Interval (frames)",
+    "NTSCキャンバス幅": "NTSC Canvas Width",
+    "NTSCキャンバス高さ": "NTSC Canvas Height",
     "埋め込みベゼル画像を読み込めません。": "Could not load the embedded bezel image.",
     "起動中のプレーヤーに接続できませんでした。": "Could not connect to the running player.",
     "ユーザー": "User",
@@ -168,7 +180,7 @@ const ENGLISH := {
     "ハレーション強度": "Halation Strength",
     "ハレーション半径[px]": "Halation Radius (px)",
     "ハレーション閾値": "Halation Threshold",
-    "アプリ設定": "Player Settings",
+    "アプリ設定": "App Settings",
     "ベゼル表示（映り込み）": "Reflective Bezel",
     "常に最前面": "Always on Top",
     "既定値に戻す": "Reset to Defaults",
