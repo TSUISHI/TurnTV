@@ -18,7 +18,7 @@ English | [日本語](README_ja.md)
 **TurnTVPlayer v1.2.5 ZIP — SHA-256**
 
 ```text
-5423D47D2959E66AAD613F97657FEBC710463A0BF7744910894F5A15DB85241B
+FD274EB796F16535FFD12A1DB9BA705377E9E77D40D475722A3443EA66535547
 ```
 
 **Previous TurnTVPlayer versions (Windows x64 ZIP)**  [v1.2.4](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) · [v1.2.3](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) · [v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) · [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) · [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) · [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
@@ -141,7 +141,7 @@ Get-FileHash TurnTV_v1.0.2.exe -Algorithm SHA256
 The SHA-256 hash below applies only to the desktop capture executable.
 
 ```text
-84BAE2FEC246F8374E8085BFB63158097F898A19A3A4D0EA13F1B93FB28C65A9
+B9A698010A0A0E423D5E1847F33CA0AA21E8AE4E24CCCFD1A7814D4D1D363055
 ```
 
 </details>
