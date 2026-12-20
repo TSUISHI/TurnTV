@@ -50,9 +50,9 @@ HLSの配信マニフェストは1局として扱います。局名にはM3Uの 
 
 - 内部映像は **560×420**。420は色形式の「4:2:0」や480の意味ではなく、縦420画素です。
 - 「映像調整」→「ブラウン管回転」は「自動判定」が既定です。「常に縦長」では横向きに記録された動画も縦に表示します。「無効」では内部回転と表示時の逆回転を両方止め、従来の中央4:3に戻します。「180°」では中央4:3の映像を上下逆のまま表示します。操作画面は回転しません。
-- 縦長動画は全体を90度回して処理し、表示時に元の向きと縦横比に戻します。「映像調整」→「縦長動画を右回りに処理」はオンで右90度、オフで左90度です。操作バーや設定画面は回転しません。
+- 縦長動画は全体を90度回して処理し、表示時に元の向きと縦横比に戻します。「映像調整」→「縦長動画を右回りに処理」はオンで右90度、オフで左90度です。選んだ向きはWindowsユーザーごとに保存され、次回の自動判定にも使われます。操作バーや設定画面は回転しません。
 - **Portrait mode** defaults to **Auto**. **Always portrait** also turns sideways recordings upright. **Off** skips both rotations and restores the centered 4:3 crop. **180°** displays the centered 4:3 picture upside down while keeping the controls upright.
-- Portrait videos fit the window without cropping. Under Picture Settings, enable **Process portrait video clockwise** for a clockwise turn or disable it for a counterclockwise turn. The picture and controls stay upright.
+- Portrait videos fit the window without cropping. Under Picture Settings, enable **Process portrait video clockwise** for a clockwise turn or disable it for a counterclockwise turn. Auto remembers the last direction selected for each Windows account. The picture and controls stay upright.
 - 16:9動画は左右を各12.5%切り、中央の4:3だけを表示します。横につぶしません。
 - DVD/DVなどの非正方形ピクセルも、サンプルアスペクト比を考慮して切り出します。
 - プログレッシブ動画は420p。インターレース動画は **420ラインのラスターに210ラインずつ**、元動画のPTS順で交互に表示します（420i）。

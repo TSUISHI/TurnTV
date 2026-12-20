@@ -27,7 +27,7 @@ const ENGLISH := {
     "自動判定": "Auto",
     "常に縦長": "Always portrait",
     "無効": "Off",
-    "オンで右90度、オフで左90度。表示時に映像の向きを戻します。": "On rotates 90° clockwise, off rotates 90° counterclockwise. The picture is displayed upright.",
+    "オンで右90度、オフで左90度。自動判定では、このユーザーが最後に選んだ向きを使います。": "On rotates 90° clockwise, off rotates 90° counterclockwise. Auto remembers the last direction you chose for this Windows account.",
     "各フィールドの欠けたラインを補間し、420pで表示します。": "Interpolate missing lines in each field for 420p playback.",
     "インターレース解除 ON": "Deinterlace On",
     "インターレース解除 OFF": "Deinterlace Off",

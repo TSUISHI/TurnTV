@@ -301,10 +301,13 @@ func _build_extra_options(vbox: VBoxContainer) -> void:
     )
     portrait_row.add_child(portrait_select)
     clockwise_check.text = UI.text("縦長動画を右回りに処理")
-    clockwise_check.tooltip_text = UI.text("オンで右90度、オフで左90度。表示時に映像の向きを戻します。")
+    clockwise_check.tooltip_text = UI.text("オンで右90度、オフで左90度。自動判定では、このユーザーが最後に選んだ向きを使います。")
     clockwise_check.focus_mode = Control.FOCUS_NONE
     clockwise_check.button_pressed = true
-    clockwise_check.toggled.connect(func(_enabled: bool): _apply_crt_rotation())
+    clockwise_check.toggled.connect(func(_enabled: bool):
+        _apply_crt_rotation()
+        _save_settings()
+    )
     vbox.add_child(clockwise_check)
     super._build_param_row(vbox, {"name": "interlace_dim", "label": UI.text("前フィールドの明るさ"),
         "min": 0.0, "max": 1.0, "step": 0.01})
