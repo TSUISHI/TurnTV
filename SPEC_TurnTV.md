@@ -153,7 +153,7 @@ When Follow the window is enabled, TurnTV finds the application window at the ce
 - TurnTV uses the topmost top-level window that contains the center point. It ignores its own window, the desktop wallpaper, the taskbar, and minimized or hidden windows. In those cases it captures the same screen position as before.
 - Left-dragging the picture moves the region within the same window, and following continues.
 - If the window closes, following stops and TurnTV keeps capturing the last position. While the window is minimized, the region stays where it is.
-- GDScript cannot call the Win32 API, so a hidden PowerShell helper (`window_tracker.gd`) reports the window position about every 50 ms. Following starts about one second after launch. Without PowerShell, TurnTV runs without following.
+- TurnTV queries the selected window through Win32 about every 50 ms in its own process. On first use, it extracts the bundled [godot-cpp](player/native/bin/godot-cpp-LICENSE.md) extension from the EXE to `user://window_tracker/`. If loading fails, the capture region stays fixed.
 - Turn the setting off to capture a fixed screen position.
 
 - **Reset to defaults** restores all parameters to the Composite TV preset.
@@ -176,7 +176,7 @@ If a valid rectangle has been saved, TurnTV starts directly in TV mode.
 | `project.godot` | Main scene and borderless-window project settings |
 | `main.tscn` | Root `Control` node with `main.gd` attached |
 | `main.gd` | Mode management, capture, layout, input, settings, and generated UI |
-| `window_tracker.gd` | Window following through a hidden PowerShell helper that reports application window positions (Windows only) |
+| `window_tracker.gd`, `native/window_tracker.cpp` | Load the bundled GDExtension, select the target window and track its position on Windows |
 | `crt_signal.gdshader` | Stage 1 NTSC composite/RF signal path, ported from a retro game currently in development |
 | `crt_display.gdshader` | Stage 2 CRT display and phosphor simulation, ported from a retro game currently in development |
 | `SPEC_TurnTV.md` | English specification (this document) |

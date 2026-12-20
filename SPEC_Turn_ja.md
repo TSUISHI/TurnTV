@@ -149,7 +149,7 @@ TVシェーダーは作成中のレトロゲーム（`BaseState.gd` 内の `CRT_
 - 対象は矩形中心を含む最前面のトップレベルウィンドウです。TurnTV自身、デスクトップの壁紙、タスクバー、最小化中・非表示のウィンドウは対象外で、その場合は従来どおり画面上の位置を映します。
 - 左ドラッグで映す場所を動かすと、同じウィンドウ内の位置として追従を続けます。
 - 対象ウィンドウが閉じられると追従を止め、最後の位置を映し続けます。最小化中は位置を変えません。
-- GDScriptからWin32 APIを呼べないため、非表示のPowerShell補助プロセス（`window_tracker.gd`）でウィンドウ位置を約50msごとに問い合わせます。起動直後の約1秒は準備中のため追従しません。PowerShellが使えない環境では追従なしで動作します。
+- TurnTV本体が約50ミリ秒ごとにWin32 APIで対象ウィンドウの位置を取得します。初回利用時にEXE内の[godot-cpp](player/native/bin/godot-cpp-LICENSE.md)製の拡張DLLを `user://window_tracker/` に展開します。読み込めない場合は映す位置を固定します。
 - OFFにすると追従を解除し、画面上の同じ位置を映します。
 
 - 「既定値に戻す」ボタンで全パラメータをコンポジットTVプリセットへ戻します。
@@ -172,7 +172,7 @@ TVシェーダーは作成中のレトロゲーム（`BaseState.gd` 内の `CRT_
 | `project.godot` | メインシーン・ボーダーレス等のウィンドウ設定 |
 | `main.tscn` | ルートControl（main.gd をアタッチ） |
 | `main.gd` | 全ロジック（モード管理・キャプチャ・レイアウト・UI生成） |
-| `window_tracker.gd` | ウィンドウ追従（PowerShell補助プロセスでアプリのウィンドウ位置を取得、Windowsのみ） |
+| `window_tracker.gd`、`native/window_tracker.cpp` | 内蔵のGDExtensionの読み込みと、追従するウィンドウの選択・位置取得（Windowsのみ） |
 | `crt_signal.gdshader` | Stage1: NTSCコンポジット信号経路（作成中のレトロゲームから移植） |
 | `crt_display.gdshader` | Stage2: CRT表示・蛍光体表示側（作成中のレトロゲームから移植） |
 | `SPEC_TurnTV.md` | 英語版仕様書 |

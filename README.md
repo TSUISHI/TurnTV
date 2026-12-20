@@ -117,7 +117,7 @@ Download [TurnTV v1.0.2 for Windows x64](https://github.com/TSUISHI/TurnTV/relea
 
 When the desktop dims, drag a rectangle around the area you want to watch. The selected region updates live in a separate CRT window.
 
-If the region lies inside an application window, such as an icon in another app, it follows that window when you move it. To capture a fixed screen position, turn off **アプリ設定 → 映す範囲をウィンドウに追従**. Following starts about one second after launch and ignores the desktop wallpaper and the taskbar.
+If the region lies inside an application window, such as an icon in another app, it follows that window when you move it. To capture a fixed screen position, turn off **アプリ設定 → 映す範囲をウィンドウに追従**. TurnTV ignores the desktop wallpaper and the taskbar. The source build tracks windows directly within TurnTV, without starting PowerShell.
 
 | Input | Action |
 |---|---|

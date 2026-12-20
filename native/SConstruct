@@ -1,0 +1,6 @@
+# Reuse the same small godot-cpp binding set as the player.
+ARGUMENTS["build_profile"] = File("../player/native/profile.json").abspath
+env = SConscript("../build/godot-cpp/SConstruct", {"api_version": "4.6"})
+env.Append(LIBS=["user32", "dwmapi"])
+obj = env.SharedObject("../build/window_tracker", "window_tracker.cpp")
+Default(env.SharedLibrary("turntv_tracker", obj))

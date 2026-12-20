@@ -31,3 +31,6 @@ mono_crash.*.json
 
 /player/native/.sconsign*
 /player/native/bin/
+/native/.sconsign*
+/native/*.lib
+/native/*.exp
