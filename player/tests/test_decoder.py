@@ -31,6 +31,49 @@ class NewsPlaylistTests(unittest.TestCase):
         self.assertEqual(decoder.input_options(Path("local.m3u8")), {})
 
 
+class PortraitTests(unittest.TestCase):
+    def test_off_keeps_original_axes_and_center_crop(self):
+        # A clockwise turn would put the red left edge at the top.
+        image = np.zeros((640, 360, 3), dtype=np.uint8)
+        image[:, :80] = (255, 0, 0)
+        image[:80, :] = (0, 0, 255)
+        frame = av.VideoFrame.from_ndarray(image, format="rgb24")
+        frame.pts, frame.time_base = 0, Fraction(1, 25)
+        converter = decoder.VideoConverter(SimpleNamespace(sample_aspect_ratio=1), portrait="off")
+        result, _, _ = next(converter.convert(frame))
+        raster = result.to_ndarray(format="rgb24")
+        self.assertEqual(converter.turn, 0)
+        self.assertEqual(converter.portrait_aspect, 0)
+        self.assertGreater(raster[210, 10, 0], 220)
+        self.assertEqual(raster[:, :, 2].max(), 0)
+
+    def test_full_portrait_raster_and_phone_rotation(self):
+        image = np.zeros((640, 360, 3), dtype=np.uint8)
+        image[:80, :] = (255, 0, 0)
+        image[-80:, :] = (0, 0, 255)
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / 'portrait.mp4'
+            for rotation in (0, 90, -90):
+                with self.subTest(rotation=rotation):
+                    pixels = np.rot90(image, -rotation // 90).copy()
+                    with av.open(str(path), 'w') as output:
+                        stream = output.add_stream('mpeg4', rate=25)
+                        stream.codec_context.height, stream.codec_context.width = pixels.shape[:2]
+                        if rotation:
+                            stream.set_display_rotation(rotation)
+                        output.mux(stream.encode(av.VideoFrame.from_ndarray(pixels, format='rgb24')))
+                        output.mux(stream.encode(None))
+                    for kind, payload, header in decoder.events(path):
+                        if kind == 'video':
+                            self.assertEqual(header['portrait_aspect'], 9 / 16)
+                            raster = np.frombuffer(payload, dtype=np.uint8).reshape(420, 560, 3)
+                            self.assertGreater(raster[210, 10, 2], 220)
+                            self.assertGreater(raster[210, -10, 0], 220)
+                            break
+                    else:
+                        self.fail("No portrait frame decoded")
+
+
 class DecoderTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -137,7 +180,7 @@ class DecoderTests(unittest.TestCase):
         path = self.root / "broken.mp4"
         path.write_bytes(b"invalid data")
         args = SimpleNamespace(path=path, position=0, field_order="auto", deinterlace=False,
-                               decode_threads=0, video_only=False)
+                               decode_threads=0, video_only=False, portrait="auto")
         left, right = socket.socketpair()
         with left, right:
             decoder.stream_movie(left, args)

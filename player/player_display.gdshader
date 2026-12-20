@@ -17,6 +17,7 @@ uniform sampler2D source_texture : filter_nearest, repeat_disable;
 uniform vec2 source_size = vec2(320.0, 240.0);
 // Stage2の実レンダーターゲットサイズ。マスクはこのピクセル座標基準で計算します。
 uniform vec2 output_size = vec2(1280.0, 720.0);
+uniform int portrait_turn = 0;
 // 60fpsフレーム番号。480i風フィールド切替に使います。
 uniform float frame_count = 0.0;
 // Stage2全体量。0でStage1出力そのまま、1でCRT表示効果を全量適用します。
@@ -166,6 +167,15 @@ float crt_corner_alpha(vec2 uv) {
     float min_corner = min(corner_uv.x, corner_uv.y);
     float edge = corner_radius * 0.35;
     return smoothstep(0.0, max(edge, 0.0001), min_corner);
+}
+
+// Map the upright display back into the rotated CRT raster, including scanlines.
+void vertex() {
+    if (portrait_turn > 0) {
+        UV = vec2(1.0 - UV.y, UV.x);
+    } else if (portrait_turn < 0) {
+        UV = vec2(UV.y, 1.0 - UV.x);
+    }
 }
 
 void fragment() {

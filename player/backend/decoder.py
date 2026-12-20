@@ -86,22 +86,37 @@ def plane_signature(frame, parity=None):
 
 
 class VideoConverter:
-    def __init__(self, stream, mode="auto", deinterlace=False):
+    def __init__(self, stream, mode="auto", deinterlace=False, portrait="auto"):
         self.stream, self.mode = stream, mode
         self.deinterlace = deinterlace
+        self.portrait = portrait
         self.key = None
+        self.portrait_aspect = 0.0
         self.separator = self.converter = None
         self.orders = deque()
 
     def convert(self, frame):
         interlaced = self.mode in ("tff", "bff") or (self.mode == "auto" and frame.interlaced_frame)
         sar = self.stream.sample_aspect_ratio or Fraction(1)
-        key = frame.width, frame.height, frame.format.name, interlaced, sar
+        rotation = getattr(frame, "rotation", 0)
+        key = frame.width, frame.height, frame.format.name, interlaced, sar, rotation
         if key != self.key:
             if self.separator is not None:
                 self.separator.push(None)
                 yield from self._separated()
             self.key = key
+            # Display matrices give counterclockwise degrees. Combine phone
+            # orientation with the clockwise turn into the CRT's raster.
+            aspect = frame.width * float(sar if sar > 0 else 1) / frame.height
+            if abs(rotation) == 90:
+                aspect = 1.0 / aspect
+            self.sideways = self.portrait == "always" and aspect >= 1.0
+            self.portrait_aspect = aspect if self.portrait != "off" and aspect < 1.0 else 0.0
+            self.turn = (90 - rotation) % 360 if self.portrait_aspect else 0
+            if self.sideways:
+                # Untagged sideways recordings already have a horizontal raster.
+                self.portrait_aspect = 1.0 / aspect
+                self.turn = -rotation % 360
             self.separator = self.converter = None
             self.orders.clear()
         if interlaced and self.deinterlace:
@@ -142,17 +157,24 @@ class VideoConverter:
 
     def _resize(self, frame, parity, deinterlaced=False):
         interlaced = parity >= 0
-        full_height = frame.height * (2 if interlaced else 1)
-        cw, ch, cx, cy = crop_rect(frame.width, full_height,
-                                   self.stream.sample_aspect_ratio, interlaced)
-        if interlaced:
-            ch, cy = ch // 2, cy // 2
         if self.converter is None:
-            self.converter = graph_for(frame, [
-                ("crop", f"{cw}:{ch}:{cx}:{cy}"),
-                ("scale", f"{WIDTH}:{HEIGHT // 2 if interlaced else HEIGHT}:flags=bicubic"),
-                ("format", "pix_fmts=rgb24"),
-            ])
+            filters = []
+            if not self.portrait_aspect:
+                full_height = frame.height * (2 if interlaced else 1)
+                cw, ch, cx, cy = crop_rect(frame.width, full_height, self.stream.sample_aspect_ratio, interlaced)
+                if interlaced:
+                    ch, cy = ch // 2, cy // 2
+                filters.append(("crop", f"{cw}:{ch}:{cx}:{cy}"))
+            # Scale before transposing so even 4K input rotates only a small raster.
+            w, h = WIDTH, HEIGHT // 2 if interlaced else HEIGHT
+            if self.turn in (90, 270):
+                w, h = h, w
+            filters.extend([("scale", f"{w}:{h}:flags=bicubic"), ("format", "pix_fmts=rgb24")])
+            if self.turn in (90, 270):
+                filters.append(("transpose", "clock" if self.turn == 90 else "cclock"))
+            elif self.turn == 180:
+                filters.extend([("hflip", ""), ("vflip", "")])
+            self.converter = graph_for(frame, filters)
         self.converter.push(frame)
         result = self.converter.pull()
         return result, parity, deinterlaced
@@ -182,7 +204,8 @@ def input_options(path):
     return dict(timeout=(15.0, 15.0), options=options)
 
 
-def events(path, position=0.0, mode="auto", deinterlace=False, decode_threads=0, video_only=False):
+def events(path, position=0.0, mode="auto", deinterlace=False, decode_threads=0, video_only=False,
+           portrait="auto"):
     import av
     with av.open(str(path), **input_options(path)) as container:
         if not container.streams.video:
@@ -212,7 +235,7 @@ def events(path, position=0.0, mode="auto", deinterlace=False, decode_threads=0,
         if position > 2.0:
             container.seek(int((position + origin - 2.0) / video.time_base),
                            stream=video, backward=True, any_frame=False)
-        converter = VideoConverter(video, mode, deinterlace)
+        converter = VideoConverter(video, mode, deinterlace, portrait)
         resampler = av.AudioResampler(format="flt", layout="stereo", rate=AUDIO_RATE) if audio else None
         fallback_time = origin + position
         streams = [video] + ([audio] if audio else [])
@@ -231,7 +254,8 @@ def events(path, position=0.0, mode="auto", deinterlace=False, decode_threads=0,
                 payload = np.ndarray((result.height, WIDTH * 3), dtype=np.uint8,
                                      buffer=plane, strides=(plane.line_size, 1)).tobytes()
             return "video", payload, dict(pts=timestamp, parity=parity, deinterlaced=deinterlaced,
-                                         width=WIDTH, height=result.height)
+                                         width=WIDTH, height=result.height, portrait_aspect=converter.portrait_aspect,
+                                         sideways=converter.sideways)
 
         audio_source_next = None
         audio_output_next = None
@@ -313,7 +337,7 @@ def stream_movie(sock, args):
     import av
     try:
         for kind, payload, metadata in events(args.path, max(0, args.position), args.field_order,
-                                              args.deinterlace, args.decode_threads, args.video_only):
+                                              args.deinterlace, args.decode_threads, args.video_only, args.portrait):
             send(sock, kind, payload, **metadata)
     except av.error.InvalidDataError:
         # Do not expose the full local path in the player's error dialog.
@@ -335,6 +359,7 @@ def main():
     parser.add_argument("--position", type=float, default=0)
     parser.add_argument("--field-order", choices=("auto", "tff", "bff", "progressive"), default="auto")
     parser.add_argument("--deinterlace", action="store_true")
+    parser.add_argument("--portrait", choices=("auto", "always", "off"), default="auto")
     parser.add_argument("--decode-threads", type=int, choices=range(65), default=0)
     parser.add_argument("--video-only", action="store_true")
     # pathlib would turn https:// into https:/ and break signed URLs.
