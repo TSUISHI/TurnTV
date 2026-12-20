@@ -54,7 +54,8 @@ var dropped_fields := 0
 var current_field := -1
 var portrait_aspect := 0.0
 var sideways_input := false
-const PORTRAIT_MODES := ["auto", "always", "off"]
+const PORTRAIT_MODES := ["auto", "always", "off", "180"]
+var decoder_orientation := "auto"
 var portrait_select: OptionButton
 var field_textures: Array[ImageTexture] = [null, null]
 var field_material := ShaderMaterial.new()
@@ -255,15 +256,20 @@ func _restore_user_preset() -> void:
     _apply_preset(values)
     var old_mode := portrait_select.selected
     var old_deinterlace := deinterlace_check.button_pressed
-    _select_portrait_mode(preset.get_value("playback", "portrait_mode", PORTRAIT_MODES[old_mode]))
+    var restart := _select_portrait_mode(preset.get_value("playback", "portrait_mode", PORTRAIT_MODES[old_mode]))
     deinterlace_check.set_pressed_no_signal(preset.get_value("playback", "deinterlace", old_deinterlace))
     clockwise_check.button_pressed = preset.get_value("playback", "portrait_clockwise", clockwise_check.button_pressed)
-    if decoder_pid > 0 and (old_mode != portrait_select.selected or old_deinterlace != deinterlace_check.button_pressed):
+    if decoder_pid > 0 and (restart or old_deinterlace != deinterlace_check.button_pressed):
         seek_to(position_seconds)
 
-func _select_portrait_mode(value: String) -> void:
+func _select_portrait_mode(value: String) -> bool:
     portrait_select.select(maxi(0, PORTRAIT_MODES.find(value)))
-    clockwise_check.disabled = value == "off"
+    # The half-turn uses the normal 4:3 raster, so switching from Off needs no seek.
+    var previous := decoder_orientation
+    decoder_orientation = "off" if value == "180" else PORTRAIT_MODES[portrait_select.selected]
+    clockwise_check.disabled = decoder_orientation == "off"
+    _apply_crt_rotation()
+    return previous != decoder_orientation
 
 func _build_extra_options(vbox: VBoxContainer) -> void:
     screen_check.text = UI.text("画面全体表示")
@@ -287,11 +293,10 @@ func _build_extra_options(vbox: VBoxContainer) -> void:
     portrait_row.add_child(portrait_label)
     portrait_select = OptionButton.new()
     portrait_select.focus_mode = Control.FOCUS_NONE
-    for label in ["自動判定", "常に縦長", "無効"]:
+    for label in ["自動判定", "常に縦長", "無効", "180°"]:
         portrait_select.add_item(UI.text(label))
     portrait_select.item_selected.connect(func(index: int):
-        _select_portrait_mode(PORTRAIT_MODES[index])
-        if decoder_pid > 0:
+        if _select_portrait_mode(PORTRAIT_MODES[index]) and decoder_pid > 0:
             seek_to(position_seconds)
     )
     portrait_row.add_child(portrait_select)
@@ -299,7 +304,7 @@ func _build_extra_options(vbox: VBoxContainer) -> void:
     clockwise_check.tooltip_text = UI.text("オンで右90度、オフで左90度。表示時に映像の向きを戻します。")
     clockwise_check.focus_mode = Control.FOCUS_NONE
     clockwise_check.button_pressed = true
-    clockwise_check.toggled.connect(func(_enabled: bool): _apply_portrait_direction())
+    clockwise_check.toggled.connect(func(_enabled: bool): _apply_crt_rotation())
     vbox.add_child(clockwise_check)
     super._build_param_row(vbox, {"name": "interlace_dim", "label": UI.text("前フィールドの明るさ"),
         "min": 0.0, "max": 1.0, "step": 0.01})
@@ -711,7 +716,7 @@ func _start_decoder(target: float, remain_paused: bool, foreground_on_start := f
     token = Crypto.new().generate_random_bytes(24).hex_encode()
     var args := PackedStringArray(["--port", str(port), "--token", token,
         "--position", str(target), "--field-order", field_order,
-        "--portrait", PORTRAIT_MODES[portrait_select.selected], movie_path])
+        "--portrait", decoder_orientation, movie_path])
     # A paused seek needs no PCM. Resume restarts from the selected PTS with
     # both tracks, avoiding bounded queues waiting for the other stream.
     if remain_paused:
@@ -1099,17 +1104,23 @@ func _upload_field(packet: Dictionary) -> void:
     else:
         field_textures[parity].update(packet.image)
 
-func _apply_portrait_direction() -> void:
-    # The decoder sends clockwise pixels. Flipping both axes before the CRT
-    # changes this to counterclockwise, even when paused, without a new seek.
-    var portrait := portrait_aspect > 0.0
-    var reverse := portrait and not sideways_input and not clockwise_check.button_pressed
+func _apply_crt_rotation() -> void:
+    # Two flips before the CRT turn the normal raster upside down or
+    # change a clockwise portrait raster to counterclockwise.
+    var turn := 0
+    var reverse := false
+    if PORTRAIT_MODES[portrait_select.selected] == "180":
+        turn = 2
+        reverse = true
+    elif portrait_aspect > 0.0 and decoder_orientation != "off":
+        turn = 1 if clockwise_check.button_pressed else -1
+        if sideways_input:
+            turn = -turn
+        else:
+            reverse = turn < 0
     capture_view.flip_h = reverse
     capture_view.flip_v = reverse
-    var turn := 1 if clockwise_check.button_pressed else -1
-    if sideways_input:
-        turn = -turn
-    display_material.set_shader_parameter("portrait_turn", turn if portrait else 0)
+    display_material.set_shader_parameter("portrait_turn", turn)
     _update_field_parity()
 
 func _update_field_parity() -> void:
@@ -1131,7 +1142,7 @@ func _show_video(packet: Dictionary, preceding: Dictionary = {}) -> void:
         portrait_aspect = aspect
         sideways_input = sideways
         previous = -1
-        _apply_portrait_direction()
+        _apply_crt_rotation()
         _update_tv_layout()
     current_field = int(packet.parity)
     var has_previous := current_field >= 0 and previous == (current_field ^ 1)
