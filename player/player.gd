@@ -674,6 +674,9 @@ func _play_entry(path: String) -> void:
     playlist.last = path
     playlist.save()
     _set_live(Playlist.channel(path))
+    # Manual rotation belongs to this file. A seek only restarts the decoder.
+    if not live:
+        _select_portrait_mode("auto")
     get_window().title = "turnTVPlayer — " + playlist.names[path]
     if live:
         _command(playlist.names[path])
@@ -1132,14 +1135,17 @@ func _update_field_parity() -> void:
     display_material.set_shader_parameter("field_parity", parity)
 
 func _show_video(packet: Dictionary, preceding: Dictionary = {}) -> void:
+    var aspect := float(packet.get("portrait_aspect", 0.0))
     if not first_video_seen:
         first_video_seen = true
+        # Reuse the opening decision on seek, resume and loop, keeping Auto in the UI.
+        if not live and decoder_orientation == "auto":
+            decoder_orientation = "always" if aspect > 0.0 else "off"
         tune_queue.clear()
         playlist.mark_failed(movie_path, false)
         if OS.get_environment("TURNTVPLAYER_TRACE") == "1":
             print("TURNTVPLAYER_FIRST_VIDEO pts=", packet.pts)
     var previous := current_field if preceding.is_empty() else int(preceding.parity)
-    var aspect := float(packet.get("portrait_aspect", 0.0))
     var sideways := bool(packet.get("sideways", false))
     if aspect != portrait_aspect or sideways != sideways_input:
         portrait_aspect = aspect

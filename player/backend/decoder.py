@@ -86,10 +86,11 @@ def plane_signature(frame, parity=None):
 
 
 class VideoConverter:
-    def __init__(self, stream, mode="auto", deinterlace=False, portrait="auto"):
+    def __init__(self, stream, mode="auto", deinterlace=False, portrait="auto", live=False):
         self.stream, self.mode = stream, mode
         self.deinterlace = deinterlace
         self.portrait = portrait
+        self.live = live
         self.key = None
         self.portrait_aspect = 0.0
         self.separator = self.converter = None
@@ -110,6 +111,10 @@ class VideoConverter:
             aspect = frame.width * float(sar if sar > 0 else 1) / frame.height
             if abs(rotation) == 90:
                 aspect = 1.0 / aspect
+            # Local files keep the initial choice across format changes.
+            # A live stream can switch sources while the channel stays open.
+            if self.portrait == "auto" and not self.live:
+                self.portrait = "always" if aspect < 1.0 else "off"
             self.sideways = self.portrait == "always" and aspect >= 1.0
             self.portrait_aspect = aspect if self.portrait != "off" and aspect < 1.0 else 0.0
             self.turn = (90 - rotation) % 360 if self.portrait_aspect else 0
@@ -235,7 +240,7 @@ def events(path, position=0.0, mode="auto", deinterlace=False, decode_threads=0,
         if position > 2.0:
             container.seek(int((position + origin - 2.0) / video.time_base),
                            stream=video, backward=True, any_frame=False)
-        converter = VideoConverter(video, mode, deinterlace, portrait)
+        converter = VideoConverter(video, mode, deinterlace, portrait, live=is_network(path))
         resampler = av.AudioResampler(format="flt", layout="stereo", rate=AUDIO_RATE) if audio else None
         fallback_time = origin + position
         streams = [video] + ([audio] if audio else [])
