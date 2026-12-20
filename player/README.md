@@ -1,4 +1,4 @@
-# TurnTVPlayer
+# TurnTVPlayer v1.2.7
 
 TurnTVのNTSC/RF・CRT表現と映り込み付きベゼルを継承した動画プレーヤーです。
 TurnTVリポジトリ内の別アプリとして追加しています。TurnTV本体は従来の画面キャプチャ用です。
@@ -27,7 +27,7 @@ Under **Picture → CRT rotation**, choose **Auto** to detect orientation when o
 
 ### 縦長動画とブラウン管回転
 
-「映像調整」→「ブラウン管回転」で設定します。動画を開くと通常は「自動判定」または「無効」になります。操作画面は回転しません。
+「映像調整」→「ブラウン管回転」で設定します。初期設定は「自動判定」です。「無効」を選んだ場合を除き、新しい動画ファイルを開くと「自動判定」に戻ります。操作画面は回転しません。
 
 | 設定 | 動作 |
 | --- | --- |
@@ -77,9 +77,9 @@ HLSの配信マニフェストは1局として扱います。局名にはM3Uの 
 
 ## Windows版ダウンロード
 
-[TurnTVPlayer v1.2.6（Windows x64 ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.6/turnTVPlayer-Windows-x64.zip) ・ [ZIPのSHA-256](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.6/turnTVPlayer-Windows-x64.zip.sha256)
+[TurnTVPlayer v1.2.7（Windows x64 ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.7/turnTVPlayer-Windows-x64.zip) ・ [ZIPのSHA-256](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.7/turnTVPlayer-Windows-x64.zip.sha256)
 
-**旧版**　[v1.2.5](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.5/turnTVPlayer-Windows-x64.zip) ・ [v1.2.4](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) ・ [v1.2.3](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) ・ [v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) ・ [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) ・ [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) ・ [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
+**旧版**　[v1.2.6](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.6/turnTVPlayer-Windows-x64.zip) ・ [v1.2.5](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.5/turnTVPlayer-Windows-x64.zip) ・ [v1.2.4](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) ・ [v1.2.3](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) ・ [v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) ・ [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) ・ [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) ・ [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
 
 ## 表示仕様
 

@@ -32,17 +32,17 @@ def main():
     version = (Path(__file__).resolve().parents[1] / 'VERSION').read_text(encoding='utf-8').strip()
     notes = f'''## TurnTVPlayer v{version} — Windows x64
 
-### Portrait video and CRT rotation
+### CRT rotation and sideways playback
 
-- Open a video file to detect its orientation. Portrait videos fit the window without cropping.
-- Choose **Picture → Portrait mode** to override Auto. Use **Always portrait** for sideways recordings, **Off** for the original 4:3 crop or **180°** for an upside-down picture. Controls stay upright.
-- Portrait processing defaults to clockwise. Auto remembers your preferred direction for each Windows account. **Off** stays in effect across files and restarts until you select **Auto**.
+- Under **Picture → CRT rotation**, select **90° clockwise** or **90° counterclockwise** to rotate the current video. Auto remembers the last direction you chose. The initial direction is clockwise.
+- **Show portrait videos sideways** defaults to **Auto**. Portrait videos stay upright unless you select a 90° rotation. Choose **On** to keep them sideways or **Off** to keep them upright.
+- **180°** leaves the picture upside down. The controls stay upright. Setting **CRT rotation** to **Off** disables rotation until you select **Auto**, even after a restart.
 
-### 縦長動画とブラウン管回転
+### ブラウン管回転と横倒し表示
 
-- 初期設定ではファイルを開くときに向きを自動判定し、縦長動画は上下を切らずに表示します。
-- 「映像調整」→「ブラウン管回転」で「常に縦長」「無効」「180°」に変更できます。操作画面は回転しません。
-- 初期設定は右回転です。変更した向きはWindowsユーザーごとに記憶します。「無効」はファイルを開き直しても再起動しても、「自動判定」を選ぶまで維持されます。
+- 「映像調整」→「ブラウン管回転」で「右90°」「左90°」を選べます。初期の向きは右回転で、最後に選んだ方向をユーザーごとに記憶します。
+- 「縦長を横に倒す」の初期設定は「自動」です。通常は正立し、右90°・左90°を指定したときだけ横倒しになります。「有効」で横倒し、「無効」で正立に固定できます。
+- 「180°」では映像だけが上下逆になります。「ブラウン管回転」を「無効」にすると、再起動しても「自動判定」を選ぶまで無効のままです。
 
 ### Download / ダウンロード
 
