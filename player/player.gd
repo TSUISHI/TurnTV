@@ -56,6 +56,7 @@ var portrait_aspect := 0.0
 var sideways_input := false
 const PORTRAIT_MODES := ["auto", "always", "off", "180"]
 var decoder_orientation := "auto"
+var rotation_disabled := false
 var portrait_select: OptionButton
 var field_textures: Array[ImageTexture] = [null, null]
 var field_material := ShaderMaterial.new()
@@ -264,6 +265,10 @@ func _restore_user_preset() -> void:
 
 func _select_portrait_mode(value: String) -> bool:
     portrait_select.select(maxi(0, PORTRAIT_MODES.find(value)))
+    # Only an explicit Off or Auto changes the default for subsequent files.
+    # Landscape auto-detection also uses the decoder's "off" mode.
+    if value in ["off", "auto"]:
+        rotation_disabled = value == "off"
     # The half-turn uses the normal 4:3 raster, so switching from Off needs no seek.
     var previous := decoder_orientation
     decoder_orientation = "off" if value == "180" else PORTRAIT_MODES[portrait_select.selected]
@@ -296,7 +301,9 @@ func _build_extra_options(vbox: VBoxContainer) -> void:
     for label in ["自動判定", "常に縦長", "無効", "180°"]:
         portrait_select.add_item(UI.text(label))
     portrait_select.item_selected.connect(func(index: int):
-        if _select_portrait_mode(PORTRAIT_MODES[index]) and decoder_pid > 0:
+        var restart := _select_portrait_mode(PORTRAIT_MODES[index])
+        _save_settings()
+        if restart and decoder_pid > 0:
             seek_to(position_seconds)
     )
     portrait_row.add_child(portrait_select)
@@ -676,7 +683,7 @@ func _play_entry(path: String) -> void:
     _set_live(Playlist.channel(path))
     # Manual rotation belongs to this file. A seek only restarts the decoder.
     if not live:
-        _select_portrait_mode("auto")
+        _select_portrait_mode("off" if rotation_disabled else "auto")
     get_window().title = "turnTVPlayer — " + playlist.names[path]
     if live:
         _command(playlist.names[path])
@@ -1396,6 +1403,7 @@ func _save_settings() -> void:
             "field_order": field_order, "deinterlace": deinterlace_check.button_pressed,
             "portrait_clockwise": clockwise_check.button_pressed,
             "portrait_mode": PORTRAIT_MODES[portrait_select.selected],
+            "rotation_disabled": rotation_disabled,
             "window_position": [windowed_position.x, windowed_position.y],
             "window_size": [windowed_size.x, windowed_size.y]}, "  "))
 
@@ -1408,7 +1416,8 @@ func _load_settings() -> void:
     field_order = str(parsed.get("field_order", "auto"))
     deinterlace_check.set_pressed_no_signal(bool(parsed.get("deinterlace", false)))
     clockwise_check.set_pressed_no_signal(bool(parsed.get("portrait_clockwise", true)))
-    _select_portrait_mode(str(parsed.get("portrait_mode", "auto")))
+    var saved_mode := str(parsed.get("portrait_mode", "auto"))
+    _select_portrait_mode("off" if parsed.get("rotation_disabled", saved_mode == "off") else saved_mode)
     var values = parsed.get("params", {})
     if values is Dictionary:
         if values.has("reflection_amount"):

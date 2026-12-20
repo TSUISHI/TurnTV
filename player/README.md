@@ -1,4 +1,4 @@
-# turnTVPlayer
+# TurnTVPlayer v1.2.6
 
 TurnTVのNTSC/RF・CRT表現と映り込み付きベゼルを継承した動画プレーヤーです。
 TurnTVリポジトリ内の別アプリとして追加しています。TurnTV本体は従来の画面キャプチャ用です。
@@ -10,6 +10,38 @@ TurnTVPlayer v1.2.2以降は、OSの表示言語が日本語なら日本語、�
 In v1.2.3, open a Windows folder shortcut (`.lnk`) in the file picker to browse its target. File shortcuts take you to the containing folder. The player also supports the extensionless HLS video segments used by NTV NEWS, FNN Prime Online and MBS News in the [Free-TV Japan list](https://github.com/Free-TV/IPTV/blob/master/lists/japan.md).
 
 v1.2.3では、ファイル選択画面でフォルダーのショートカット（`.lnk`）を開くとリンク先に移動します。ファイルへのリンクは保存先フォルダーを開きます。また、Free-TVの日本向け一覧にある日テレNEWS、FNNプライムオンライン、MBSニュースの拡張子なしのHLS映像に対応しました。
+
+## Quick start / はじめに
+
+Extract the entire ZIP and run `turnTVPlayer.exe`. Keep `turntv_decoder.exe` and `turntv.dll` in the same folder. Drop a video onto the player or press **Ctrl+O**. Click to pause or resume, double-click for borderless full screen, and press **Esc** to return.
+
+ZIPをすべて展開し、`turnTVPlayer.exe`、`turntv_decoder.exe`、`turntv.dll` を同じフォルダーに置きます。`turnTVPlayer.exe` を起動し、動画をドロップするか **Ctrl+O** で開きます。クリックで再生・一時停止、ダブルクリックで枠なし全画面、**Esc** で元に戻ります。
+
+### Portrait video and CRT rotation
+
+Open **Picture → Portrait mode**. By default, **Auto** checks the orientation when you open a video file. **Always portrait** and **180°** apply to the current file, including pauses, seeks and loops. The controls always stay upright.
+
+| Mode | Picture |
+| --- | --- |
+| Auto | Fits the entire portrait frame at its original aspect ratio. Landscape videos use a centered 4:3 crop. |
+| Always portrait | Turns a sideways recording upright even when the file has no rotation metadata. |
+| Off | Skips both rotations and uses the centered 4:3 crop. This remains the default across files and restarts until you select **Auto**. |
+| 180° | Displays the centered 4:3 picture upside down. |
+
+**Process portrait video clockwise** is on by default. It puts the CRT’s right edge at the top when checked, or its left edge at the top when unchecked. Auto remembers this choice for each Windows account. For a sideways recording, switch this setting if the picture is upside down.
+
+### 縦長動画とブラウン管回転
+
+「映像調整」→「ブラウン管回転」で設定します。初期設定では動画ファイルを開くときに向きを自動判定します。「常に縦長」と「180°」は、一時停止・シーク・リピートをしても次のファイルを開くまで有効です。操作画面はどの設定でも回転しません。
+
+| 設定 | 映像の表示 |
+| --- | --- |
+| 自動判定 | 縦長動画は元の縦横比を保って全体を表示し、横長動画は中央を4:3に切り出します。 |
+| 常に縦長 | 回転情報がなく、横倒しで再生される動画を縦向きにします。 |
+| 無効 | 回転を行わず中央4:3で表示します。次の動画を開いても再起動しても、「自動判定」を選ぶまで無効のままです。 |
+| 180° | 中央4:3の映像を上下逆のまま表示します。 |
+
+「縦長動画を右回りに処理」は初期設定でオンです。オンにするとブラウン管の右端が上に、オフにすると左端が上になります。Windowsユーザーごとに選んだ向きを記憶し、次回の自動判定に使います。「常に縦長」で映像が上下逆になった場合も、この項目で向きを切り替えられます。
 
 ## IPTV / Playlists
 
@@ -42,17 +74,13 @@ HLSの配信マニフェストは1局として扱います。局名にはM3Uの 
 
 ## Windows版ダウンロード
 
-[TurnTVPlayer v1.2.5（Windows x64 ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.5/turnTVPlayer-Windows-x64.zip) ・ [ZIPのSHA-256](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.5/turnTVPlayer-Windows-x64.zip.sha256)
+[TurnTVPlayer v1.2.6（Windows x64 ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.6/turnTVPlayer-Windows-x64.zip) ・ [ZIPのSHA-256](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.6/turnTVPlayer-Windows-x64.zip.sha256)
 
-**旧版**　[v1.2.4](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) ・ [v1.2.3](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) ・ [v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) ・ [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) ・ [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) ・ [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
+**旧版**　[v1.2.5](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.5/turnTVPlayer-Windows-x64.zip) ・ [v1.2.4](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) ・ [v1.2.3](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) ・ [v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) ・ [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) ・ [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) ・ [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
 
 ## 表示仕様
 
 - 内部映像は **560×420**。420は色形式の「4:2:0」や480の意味ではなく、縦420画素です。
-- 動画ファイルを開くたびに「映像調整」→「ブラウン管回転」が「自動判定」に戻ります。手動での変更はシークや一時停止の後も、その動画を開いている間は有効です。「常に縦長」では横向きに記録された動画も縦に表示します。「無効」では内部回転と表示時の逆回転を両方止め、従来の中央4:3に戻します。「180°」では中央4:3の映像を上下逆のまま表示します。操作画面は回転しません。
-- 縦長動画は全体を90度回して処理し、表示時に元の向きと縦横比に戻します。「映像調整」→「縦長動画を右回りに処理」はオンで右90度、オフで左90度です。選んだ向きはWindowsユーザーごとに保存され、次回の自動判定にも使われます。操作バーや設定画面は回転しません。
-- **Portrait mode** resets to **Auto** each time you open a video file. **Always portrait** also turns sideways recordings upright. **Off** skips both rotations and restores the centered 4:3 crop. **180°** displays the centered 4:3 picture upside down while keeping the controls upright.
-- Portrait videos fit the window without cropping. Under Picture Settings, enable **Process portrait video clockwise** for a clockwise turn or disable it for a counterclockwise turn. Auto remembers the last direction selected for each Windows account. The picture and controls stay upright.
 - 16:9動画は左右を各12.5%切り、中央の4:3だけを表示します。横につぶしません。
 - DVD/DVなどの非正方形ピクセルも、サンプルアスペクト比を考慮して切り出します。
 - プログレッシブ動画は420p。インターレース動画は **420ラインのラスターに210ラインずつ**、元動画のPTS順で交互に表示します（420i）。
@@ -66,7 +94,7 @@ HLSの配信マニフェストは1局として扱います。局名にはM3Uの 
 
 ## ユーザープリセット
 
-「映像調整」の一番下で「プリセットへ保存」を押すと、映像の調整値、ベゼル表示、映り込みの不透明度、インターレース解除を1件保存します。プリセット列の右端にある「ユーザー」で呼び出せます。初回保存までは「ユーザー」は無効です。
+「映像調整」の一番下で「プリセットへ保存」を押すと、映像の調整値、ベゼル表示、映り込みの不透明度、インターレース解除、ブラウン管回転の設定と方向を1件保存します。プリセット列の右端にある「ユーザー」で呼び出せます。初回保存までは「ユーザー」は無効です。
 
 他のプリセットへの切り替え、既定値へのリセット、アプリの終了では上書きされません。音量、最前面、画面全体表示は呼び出し時の状態を維持します。
 
@@ -82,7 +110,7 @@ HLSの配信マニフェストは1局として扱います。局名にはM3Uの 
 
 動画を開く／ドラッグ＆ドロップ、再生・一時停止、停止、シークバー、前後移動、音量、消音、全画面、リピートを備えます。
 動画を開いたときや停止後に再生したときは、最初の映像を描画した直後に一度だけプレーヤーを手前に出そうとします。シーク、一時停止からの再開、自動リピートでは行いません。「常に最前面」の設定は変わりません。
-MP4、MKV、AVI、MOV、WebM、MPEG/TS/VOBなど、同梱PyAV/FFmpegのデコーダーが対応するローカル動画を再生します。最初の動画・音声トラックを使用します。DRM動画、字幕表示、プレイリスト、ストリーミングURLはこの版の対象外です。
+MP4、MKV、AVI、MOV、WebM、MPEG/TS/VOBなど、同梱PyAV/FFmpegのデコーダーが対応するローカル動画を再生します。最初の動画・音声トラックを使用します。DRM動画と字幕表示には対応していません。
 
 「映像調整」または右クリックから、TurnTVの信号劣化・色にじみ・RFノイズ・走査線・蛍光体マスク・ガンマ・画面カーブ・コンバージェンス・ハレーションを調整できます。
 CRT Studio／Famicom RF／軽量プリセット、最前面設定、ベゼル表示のオン・オフも継承しています。
