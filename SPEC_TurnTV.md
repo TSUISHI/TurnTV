@@ -17,13 +17,14 @@ The application uses one window and switches between two modes.
 ### 2.1 Selection mode (SELECT)
 
 - Selection mode is entered on first launch when no saved rectangle exists, or when the TV image is left-clicked.
-- TurnTV minimizes its own window, waits approximately 0.3 seconds, and captures a still image of the entire desktop with `DisplayServer.screen_get_image()`.
+- Press Left or Right before dragging to cycle through monitors. The right-click menu also lets you choose the source by number and resolution. The TV returns to its original monitor after selection.
+- TurnTV minimizes its own window, waits approximately 0.3 seconds, and captures the chosen monitor with `DisplayServer.screen_get_image_rect()`.
 - The window then expands to cover the screen and displays a dark overlay over the still image, similar to a standard screenshot tool.
 - Drag with the left mouse button to define a rectangle. The selected area remains bright while the outside area is dimmed, and the rectangle size is shown in pixels.
 - Releasing the mouse button confirms the rectangle and enters TV mode. The minimum selection size is 8x8 pixels.
 - Esc cancels selection. TurnTV returns to TV mode if a rectangle was already confirmed; otherwise, the application exits.
 - Rectangle coordinates are stored as absolute desktop coordinates and support multiple monitors.
-- Coordinate conversion compensates for the ratio between the still image's physical pixel size and the window size. The visible selection therefore maps to the capture position even when the window does not exactly match the screen because of the taskbar or DPI scaling.
+- Selection coordinates map from the window to the monitor's desktop coordinates. On Windows, a narrow strip inside the monitor provides the pixel scale used to remove excess padding at mixed-DPI screen boundaries.
 
 ### 2.2 TV mode (TV)
 

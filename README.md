@@ -125,6 +125,8 @@ To rebuild the native extension, install Git and Visual Studio C++ build tools, 
 
 Download [TurnTV v1.0.4 for Windows x64](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.4) and run `TurnTV_v1.0.4.exe`. This standalone executable is the desktop capture app. To run it from source, use `godot --path .`.
 
+With multiple monitors, press **Left / Right** while selecting an area to switch monitors. You can also right-click the TV and choose **Select Capture Monitor**. After you drag to confirm, the TV returns to its original monitor. Press Esc to cancel reselection.
+
 When the desktop dims, drag a rectangle around the area you want to watch. The selected region updates live in a separate CRT window.
 
 TurnTV uses Japanese when the Windows display language is Japanese and English otherwise.

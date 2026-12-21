@@ -129,6 +129,8 @@ var select_start: Vector2 = Vector2.ZERO    # 選択ドラッグ開始位置（�
 var select_end: Vector2 = Vector2.ZERO      # 選択ドラッグ現在位置（ウィンドウ座標）です。
 var capture_rect: Rect2i = Rect2i()         # 確定した選択矩形（デスクトップ絶対座標）です。
 var capture_screen: int = 0                 # キャプチャ対象スクリーン番号です。
+var select_screen: int = 0                  # 確定するまで取得元は変更しません。
+var tv_screen: int = 0
 var zoom: float = 1.0                       # ホイールによる表示ズーム倍率です。
 var frame_count: float = 0.0                # 60fps換算のフレームカウンタ（シェーダーへ渡す）です。
 var capture_interval: int = 3               # ライブキャプチャの実行間隔[フレーム]です。
@@ -148,7 +150,9 @@ var drag_start_rect_pos: Vector2i = Vector2i.ZERO # 矩形移動ドラッグ開�
 var window_to_capture_scale: float = 1.0    # ウィンドウ1pxあたりのキャプチャ元px数です（レイアウト時に更新）。
 var debug_shot_done: bool = false           # デバッグ用スクリーンショットを保存済みかです。
 var debug_dump_done: bool = false           # デバッグ用キャプチャ生画像を保存済みかです。
-var frozen_size: Vector2i = Vector2i.ZERO   # 静止スクリーンショットの実ピクセルサイズです。
+var select_screen_size: Vector2i
+var capture_bounds: Rect2i
+var capture_pixel_scale := 1.0
 var select_screen_origin: Vector2i = Vector2i.ZERO  # 選択対象スクリーン左上のデスクトップ絶対座標です。
 const FOLLOW_INTERVAL_MS := 50
 var tracker: RefCounted
@@ -415,8 +419,19 @@ func _build_close_button() -> void:
     add_child(close_button)
 
 
-func _build_extra_options(_vbox: VBoxContainer) -> void:
-    pass
+func _build_extra_options(vbox: VBoxContainer) -> void:
+    var monitors := MenuButton.new()
+    monitors.text = UI.text("取得元モニターを選択")
+    var popup := monitors.get_popup()
+    popup.about_to_popup.connect(func() -> void:
+        popup.clear()
+        for screen in DisplayServer.get_screen_count():
+            var pixels := DisplayServer.screen_get_size(screen)
+            popup.add_radio_check_item(UI.text("モニター %d") % (screen + 1) + "  (%d × %d)" % [pixels.x, pixels.y], screen)
+            popup.set_item_checked(screen, screen == capture_screen)
+    )
+    popup.id_pressed.connect(_select_on_screen)
+    vbox.add_child(monitors)
 
 
 # 右クリックで開くパラメータ調節パネルを作ります。
@@ -547,10 +562,16 @@ func _build_param_row(vbox: VBoxContainer, def: Dictionary) -> void:
 # 矩形選択モードへ入ります。自ウィンドウを最小化してデスクトップ静止画を取得し、
 # 画面全体に広げたウィンドウ上でドラッグ選択させます。
 func enter_select_mode() -> void:
+    _select_on_screen(capture_screen if has_tv_window_state else _screen_under_mouse())
+
+
+func _select_on_screen(screen: int) -> void:
     var win: Window = get_window()
-    if mode == Mode.TV and has_tv_window_state:
-        tv_window_pos = win.position
-        tv_window_size = win.size
+    if mode == Mode.TV:
+        tv_screen = win.current_screen
+        if has_tv_window_state:
+            tv_window_pos = win.position
+            tv_window_size = win.size
     mode = Mode.SELECT
     _stop_window_follow()
     select_ready = false
@@ -559,29 +580,38 @@ func enter_select_mode() -> void:
     close_button.visible = false
     tv_display.visible = false
     bezel_rect.visible = false
-    capture_screen = _screen_under_mouse()
+    select_screen = screen
+    if win.mode == Window.MODE_FULLSCREEN:
+        win.mode = Window.MODE_WINDOWED
     # 最小化して自ウィンドウをスクリーンショットから外します。
     win.mode = Window.MODE_MINIMIZED
     await get_tree().create_timer(SELECT_CAPTURE_WAIT).timeout
-    var img: Image = DisplayServer.screen_get_image(capture_screen)
+    if select_screen < 0 or select_screen >= DisplayServer.get_screen_count():
+        select_screen = DisplayServer.get_primary_screen()
+    select_screen_origin = DisplayServer.screen_get_position(select_screen)
+    select_screen_size = DisplayServer.screen_get_size(select_screen)
+    var bounds := Rect2i(select_screen_origin, select_screen_size)
+    var img := _read_screen(bounds, bounds, _pixel_scale(bounds))
+    if img == null or img.is_empty():
+        push_error("TurnTV: Failed to capture monitor ", select_screen)
+        _cancel_selection()
+        return
     frozen_texture = ImageTexture.create_from_image(img)
-    frozen_size = img.get_size()
-    select_screen_origin = DisplayServer.screen_get_position(capture_screen)
     # 【重要】ボーダーレスウィンドウをスクリーンサイズぴったりへ手動リサイズすると、
     # Windows側で排他フルスクリーン（MODE_EXCLUSIVE_FULLSCREEN）へ自動昇格してしまい、
     # 以後のウィンドウ化・縮小が無視されて全画面のまま残ります（2026-07-13に実測）。
     # そのため明示的に MODE_FULLSCREEN を使い、正規の手順で行き来させます。
     win.mode = Window.MODE_WINDOWED
-    win.current_screen = capture_screen
+    win.current_screen = select_screen
     win.mode = Window.MODE_FULLSCREEN
-    select_ready = true
     queue_redraw()
     # 診断ログ: ウィンドウが要求どおりの位置・サイズになったかを1フレーム後に出力します。
     # （タスクバー等でウィンドウがクランプされると静止画が伸縮表示され、座標補正が必要になります）
     await get_tree().process_frame
-    print("TurnTV SELECT geom: screen=", capture_screen, " origin=", select_screen_origin,
-            " screen_size=", DisplayServer.screen_get_size(capture_screen),
-            " win_pos=", win.position, " win_size=", win.size, " frozen=", frozen_size)
+    select_ready = true
+    print("TurnTV SELECT geom: screen=", select_screen, " origin=", select_screen_origin,
+            " screen_size=", DisplayServer.screen_get_size(select_screen),
+            " win_pos=", win.position, " win_size=", win.size, " frozen=", img.get_size())
     # デバッグ用: TURNTV_AUTOSELECT="x,y,w,h"（ウィンドウ座標）で起動すると、その矩形を
     # 自動確定して選択→TV遷移を無人テストできます（通常起動では何もしません）。
     var auto_sel: String = OS.get_environment("TURNTV_AUTOSELECT")
@@ -600,6 +630,9 @@ func enter_select_mode() -> void:
 # TV表示モードへ入ります。from_selection=trueなら選択直後で、ウィンドウサイズを
 # 「選択矩形が約90%を占める」サイズへ合わせ、ズームをリセットします。
 func enter_tv_mode(from_selection: bool) -> void:
+    if from_selection:
+        capture_screen = select_screen
+    _update_capture_bounds()
     mode = Mode.TV
     var win: Window = get_window()
     # 選択用の静止画は解放します（巨大テクスチャの保持と描き残りの防止）。
@@ -618,14 +651,16 @@ func enter_tv_mode(from_selection: bool) -> void:
     await get_tree().process_frame
     if from_selection:
         var desired: Vector2i = Vector2i((Vector2(capture_rect.size) / RECT_WINDOW_RATIO).ceil()) + Vector2i(2, 2)
-        var screen_limit: Vector2i = Vector2i(Vector2(DisplayServer.screen_get_size(capture_screen)) * 0.9)
+        if tv_screen >= DisplayServer.get_screen_count():
+            tv_screen = DisplayServer.get_primary_screen()
+        var screen_size := DisplayServer.screen_get_size(tv_screen)
+        var screen_limit: Vector2i = Vector2i(Vector2(screen_size) * 0.9)
         desired = desired.clamp(MIN_WINDOW_SIZE, screen_limit)
         win.size = desired
         if has_tv_window_state:
             win.position = tv_window_pos
         else:
-            var screen_pos: Vector2i = DisplayServer.screen_get_position(capture_screen)
-            var screen_size: Vector2i = DisplayServer.screen_get_size(capture_screen)
+            var screen_pos: Vector2i = DisplayServer.screen_get_position(tv_screen)
             win.position = screen_pos + (screen_size - desired) / 2
         tv_window_pos = win.position
         tv_window_size = win.size
@@ -679,18 +714,38 @@ func _process(delta: float) -> void:
             shot.save_png(shot_path)
 
 
+# Windowsの混在DPI環境では画面右端・下端の終点が隣の画面の倍率で変換され、
+# 画像に余白が入る場合があります。画面内に収まる細い帯で取得倍率を一度だけ測ります。
+func _pixel_scale(bounds: Rect2i) -> float:
+    if OS.get_name() != "Windows" or DisplayServer.get_screen_count() < 2:
+        return 1.0
+    var width := bounds.size.x - 1
+    var strip := DisplayServer.screen_get_image_rect(Rect2i(bounds.position, Vector2i(width, 8)))
+    if strip == null or strip.is_empty():
+        return 1.0
+    return float(strip.get_width()) / width
+
+
+func _update_capture_bounds() -> void:
+    capture_bounds = Rect2i(DisplayServer.screen_get_position(capture_screen), DisplayServer.screen_get_size(capture_screen))
+    capture_pixel_scale = _pixel_scale(capture_bounds)
+
+
+func _read_screen(area: Rect2i, bounds: Rect2i, scale_factor: float) -> Image:
+    var img := DisplayServer.screen_get_image_rect(area)
+    if img == null or img.is_empty() or (area.end.x != bounds.end.x and area.end.y != bounds.end.y):
+        return img
+    var expected := Vector2i((Vector2(area.size) * scale_factor).round())
+    var actual := img.get_size()
+    if actual.x > expected.x + 1 or actual.y > expected.y + 1:
+        img.crop(mini(actual.x, expected.x), mini(actual.y, expected.y))
+    return img
+
+
 # 選択矩形のライブキャプチャを1回実行し、キャンバスへ反映します。
 func _update_capture() -> void:
-    var img: Image = null
-    if DisplayServer.has_method("screen_get_image_rect"):
-        img = DisplayServer.screen_get_image_rect(capture_rect)
-    else:
-        # 旧API環境向けフォールバック: スクリーン全体を撮って切り出します。
-        var full: Image = DisplayServer.screen_get_image(capture_screen)
-        if full != null:
-            var origin: Vector2i = DisplayServer.screen_get_position(capture_screen)
-            img = full.get_region(Rect2i(capture_rect.position - origin, capture_rect.size))
-    if img == null:
+    var img := _read_screen(capture_rect, capture_bounds, capture_pixel_scale)
+    if img == null or img.is_empty():
         return
     # デバッグ用: 環境変数 TURNTV_DUMP にパスを入れて起動すると、最初のキャプチャ生画像を
     # PNG保存します（座標ずれ調査用。通常起動では何もしません）。比較用に
@@ -701,10 +756,10 @@ func _update_capture() -> void:
         if dump_path != "":
             img.save_png(dump_path)
             print("TurnTV CAPTURE dump: rect=", capture_rect, " img_size=", img.get_size())
-            var full_img: Image = DisplayServer.screen_get_image(capture_screen)
+            var full_img := _read_screen(capture_bounds, capture_bounds, capture_pixel_scale)
             if full_img != null:
-                var origin2: Vector2i = DisplayServer.screen_get_position(capture_screen)
-                var local2: Rect2i = Rect2i(capture_rect.position - origin2, capture_rect.size)
+                var offset := Vector2(capture_rect.position - capture_bounds.position) * capture_pixel_scale
+                var local2 := Rect2i(Vector2i(offset.round()), img.get_size())
                 local2 = local2.intersection(Rect2i(Vector2i.ZERO, full_img.get_size()))
                 if local2.size.x > 0 and local2.size.y > 0:
                     full_img.get_region(local2).save_png(dump_path + ".crop.png")
@@ -794,11 +849,21 @@ func _handle_select_input(event: InputEvent) -> void:
     elif event is InputEventMouseMotion and selecting:
         select_end = event.position
         queue_redraw()
-    elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-        if capture_rect.size.x >= MIN_SELECT_SIZE and capture_rect.size.y >= MIN_SELECT_SIZE:
-            enter_tv_mode(false)  # ウィンドウ位置・サイズの復元は enter_tv_mode 内で行います。
-        else:
-            _quit_app()
+    elif event is InputEventKey and event.pressed and not event.echo:
+        if event.keycode == KEY_ESCAPE:
+            _cancel_selection()
+        elif not selecting and event.keycode in [KEY_LEFT, KEY_RIGHT]:
+            var count := DisplayServer.get_screen_count()
+            if count > 1:
+                var step := 1 if event.keycode == KEY_RIGHT else -1
+                _select_on_screen(posmod(select_screen + step, count))
+
+
+func _cancel_selection() -> void:
+    if has_tv_window_state:
+        enter_tv_mode(false)
+    else:
+        _quit_app()
 
 
 # TV表示モードの入力処理です。
@@ -939,7 +1004,9 @@ func _update_window_follow() -> void:
     var center := capture_rect.get_center()
     for screen in DisplayServer.get_screen_count():
         if Rect2i(DisplayServer.screen_get_position(screen), DisplayServer.screen_get_size(screen)).has_point(center):
-            capture_screen = screen
+            if capture_screen != screen:
+                capture_screen = screen
+                _update_capture_bounds()
             break
 
 
@@ -994,19 +1061,17 @@ func _selection_rect() -> Rect2:
 
 
 # 選択矩形（ウィンドウ座標）をデスクトップ絶対座標へ変換します。
-# 静止スクリーンショットはウィンドウ全面へ伸縮表示されるため、「ウィンドウサイズ⇔静止画実サイズ」
-# の比率で補正してから、スクリーン左上の絶対座標を加算します。タスクバー・DPIスケーリング等で
-# ウィンドウがスクリーンサイズちょうどにならない環境でも、見えている静止画上の位置と一致します。
+# Godotの取得APIは画面座標を受け取ります。DPIによって画像のピクセル数とは異なります。
 func _selection_to_screen_rect(local_rect: Rect2) -> Rect2i:
     var view_size: Vector2 = size
-    if view_size.x < 1.0 or view_size.y < 1.0 or frozen_size.x < 1 or frozen_size.y < 1:
+    if view_size.x < 1.0 or view_size.y < 1.0 or select_screen_size.x < 1 or select_screen_size.y < 1:
         # 静止画情報が無い異常時のフォールバック: 補正なしでウィンドウ座標をそのまま使います。
         return Rect2i(select_screen_origin + Vector2i(local_rect.position), Vector2i(local_rect.size))
-    var img_scale: Vector2 = Vector2(frozen_size) / view_size
+    var img_scale: Vector2 = Vector2(select_screen_size) / view_size
     var img_pos: Vector2 = (local_rect.position * img_scale).round()
     var img_size: Vector2 = (local_rect.size * img_scale).round()
-    # 静止画（＝スクリーン）の範囲内へクランプしてから絶対座標にします。
-    var image_rect: Rect2i = Rect2i(Vector2i(img_pos), Vector2i(img_size)).intersection(Rect2i(Vector2i.ZERO, frozen_size))
+    # スクリーンの範囲内へクランプしてから絶対座標にします。
+    var image_rect: Rect2i = Rect2i(Vector2i(img_pos), Vector2i(img_size)).intersection(Rect2i(Vector2i.ZERO, select_screen_size))
     return Rect2i(select_screen_origin + image_rect.position, image_rect.size)
 
 
@@ -1041,12 +1106,14 @@ func _draw_select_overlay() -> void:
         draw_rect(Rect2(r.end.x, r.position.y, size.x - r.end.x, r.size.y), dim)
         draw_rect(r, Color(1.0, 1.0, 1.0, 0.9), false, 2.0)
         # 表示サイズではなく、実際にキャプチャされるピクセル数（静止画スケール補正後）を表示します。
-        var img_scale: Vector2 = Vector2(frozen_size) / size if (size.x >= 1.0 and size.y >= 1.0) else Vector2.ONE
+        var img_scale: Vector2 = frozen_texture.get_size() / size if frozen_texture != null and size.x >= 1.0 and size.y >= 1.0 else Vector2.ONE
         var size_text: String = "%d x %d" % [int(round(r.size.x * img_scale.x)), int(round(r.size.y * img_scale.y))]
         draw_string(font, r.position + Vector2(4, -8), size_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(1.0, 1.0, 0.4))
     else:
         draw_rect(Rect2(Vector2.ZERO, size), dim)
         var message: String = UI.text("ドラッグでTV表示する矩形を選択してください（ESC=キャンセル）")
+        if DisplayServer.get_screen_count() > 1:
+            message = UI.text("モニター %d") % (select_screen + 1) + UI.text("（← → で切替）  ") + message
         var text_width: float = font.get_string_size(message, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
         var text_pos: Vector2 = Vector2((size.x - text_width) * 0.5, size.y * 0.5)
         draw_string(font, text_pos + Vector2(1, 1), message, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, Color(0, 0, 0, 0.8))
@@ -1101,10 +1168,15 @@ func _load_settings() -> void:
         capture_rect = Rect2i(int(rect_array[0]), int(rect_array[1]), int(rect_array[2]), int(rect_array[3]))
     capture_screen = int(parsed.get("screen", 0))
     if capture_screen < 0 or capture_screen >= DisplayServer.get_screen_count():
-        capture_screen = 0
+        capture_screen = DisplayServer.get_primary_screen()
+        capture_rect = Rect2i()
+    elif not Rect2i(DisplayServer.screen_get_position(capture_screen), DisplayServer.screen_get_size(capture_screen)).has_point(capture_rect.get_center()):
+        capture_rect = Rect2i()
     var window_array = parsed.get("window", [])
     if window_array is Array and window_array.size() == 4:
         tv_window_pos = Vector2i(int(window_array[0]), int(window_array[1]))
         tv_window_size = Vector2i(int(window_array[2]), int(window_array[3]))
+        if DisplayServer.get_screen_from_rect(Rect2i(tv_window_pos, tv_window_size)) < 0:
+            tv_window_pos = DisplayServer.screen_get_usable_rect(DisplayServer.get_primary_screen()).position + Vector2i(40, 40)
     zoom = clampf(float(parsed.get("zoom", 1.0)), ZOOM_MIN, ZOOM_MAX)
     _sync_param_controls()

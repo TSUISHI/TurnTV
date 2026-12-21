@@ -12,6 +12,9 @@ static func text(source: String) -> String:
 const ENGLISH := {
     "終了": "Exit",
     "TVパラメータ調節（右クリックで閉じる）": "TV Settings (right-click to close)",
+    "取得元モニターを選択": "Select Capture Monitor",
+    "モニター %d": "Monitor %d",
+    "（← → で切替）  ": " (← → to switch)  ",
     "矩形を再選択": "Reselect Area",
     "≡ TurnTV ─ この帯をドラッグでウィンドウ移動": "≡ TurnTV ─ Drag here to move",
     "ドラッグでTV表示する矩形を選択してください（ESC=キャンセル）": "Drag to select the capture area (Esc to cancel)",
