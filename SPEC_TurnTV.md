@@ -50,6 +50,7 @@ TurnTV uses the same two-stage design as the retro game currently in development
 
 - **NTSC canvas:** The default resolution is 320x240, representing a 4:3 240p-class signal. Width and height can be adjusted from the parameter panel within 160-720 and 120-540 respectively.
 - If the selected rectangle is larger than the canvas, it is scaled down to fit while preserving its aspect ratio and is centered. Smaller selections remain at 1:1 scale. Unused canvas space is black, representing the no-signal area around the picture.
+- With the bezel enabled, TurnTV omits unused canvas space so the frame and reflections follow the edges of the selected picture. Turning the bezel off restores the full canvas at its configured resolution.
 - **Display scale:** TurnTV calculates a scale factor `k` so that the selected picture occupies approximately 90% of the window along the limiting axis. The complete Stage 2 canvas is scaled by `k` and centered. Black canvas margins may extend beyond the window and be clipped.
 - Mouse-wheel zoom multiplies `k` by an adjustable value from 0.1x to 8.0x.
 

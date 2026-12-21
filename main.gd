@@ -279,9 +279,11 @@ func _apply_param(param_name: String, value) -> void:
             else:
                 _stop_window_follow()
         elif param_name == "canvas_width":
-            _set_canvas_size(Vector2i(int(value), canvas_size.y))
+            canvas_size.x = int(value)
+            _update_tv_layout()
         elif param_name == "canvas_height":
-            _set_canvas_size(Vector2i(canvas_size.x, int(value)))
+            canvas_size.y = int(value)
+            _update_tv_layout()
 
 
 # 全パラメータをまとめて適用します（起動時・設定読込後・リセット時）。
@@ -325,16 +327,16 @@ func _sync_param_controls() -> void:
             ctrl.select(int(value))
 
 
-# NTSCキャンバス解像度を変更し、関連ノードとuniformを更新します。
-func _set_canvas_size(new_size: Vector2i) -> void:
-    canvas_size = new_size
-    canvas_viewport.size = canvas_size
-    signal_viewport.size = canvas_size
-    canvas_bg.size = Vector2(canvas_size)
-    signal_rect.size = Vector2(canvas_size)
-    signal_material.set_shader_parameter("source_size", Vector2(canvas_size))
-    display_material.set_shader_parameter("source_size", Vector2(canvas_size))
-    _update_tv_layout()
+# 設定上のキャンバス寸法を保持し、実際に描画する範囲だけを両段に反映します。
+func _set_render_size(render_size: Vector2i) -> void:
+    if canvas_viewport.size == render_size:
+        return
+    canvas_viewport.size = render_size
+    signal_viewport.size = render_size
+    canvas_bg.size = Vector2(render_size)
+    signal_rect.size = Vector2(render_size)
+    signal_material.set_shader_parameter("source_size", Vector2(render_size))
+    display_material.set_shader_parameter("source_size", Vector2(render_size))
 
 
 # ═══ レンダリングパイプライン構築 ═══════════════════════════════════════════════
@@ -784,19 +786,23 @@ func _update_tv_layout() -> void:
     # キャンバスに収まる縮小率（大きい矩形はキャンバス内へ縮小、小さい矩形は等倍）です。
     var fit: float = minf(1.0, minf(float(canvas_size.x) / rect_size.x, float(canvas_size.y) / rect_size.y))
     var disp: Vector2 = rect_size * fit
-    capture_view.size = disp
-    capture_view.position = (Vector2(canvas_size) - disp) * 0.5
+    # ベゼル有効時は黒い余白を信号処理に含めず、映像の四辺に枠と反射を合わせます。
+    var framed := bool(param_values.get("bezel_enabled", false))
+    var screen_size := disp if framed else Vector2(canvas_size)
+    var render_size := Vector2i(screen_size.round()).max(Vector2i(2, 2))
+    _set_render_size(render_size)
+    capture_view.size = Vector2(render_size) if framed else disp
+    capture_view.position = (Vector2(render_size) - capture_view.size) * 0.5
     # 矩形部分がウィンドウの RECT_WINDOW_RATIO を占める拡大率にズームを乗算します。
     var k: float = RECT_WINDOW_RATIO * minf(win_size.x / disp.x, win_size.y / disp.y)
     var bezel_margin: float = clampf(minf(win_size.x, win_size.y) * 0.06, 8.0, 160.0)
-    if bool(param_values.get("bezel_enabled", false)):
-        # キャンバス全体とベゼルを収めます。ズーム操作では従来どおり拡大できます。
+    if framed:
         var available: Vector2 = win_size - Vector2.ONE * (bezel_margin + 5.0) * 2.0
-        k = minf(k, minf(available.x / canvas_size.x, available.y / canvas_size.y))
+        k = minf(k, minf(available.x / screen_size.x, available.y / screen_size.y))
     k *= zoom
     # 矩形移動ドラッグ用: ウィンドウ上の1pxがキャプチャ元の何pxに当たるかを覚えておきます。
     window_to_capture_scale = 1.0 / maxf(fit * k, 0.0001)
-    var tv_size: Vector2 = Vector2(canvas_size) * k
+    var tv_size: Vector2 = screen_size * k
     tv_display.size = tv_size
     tv_display.position = (win_size - tv_size) * 0.5
     display_material.set_shader_parameter("output_size", tv_size)
