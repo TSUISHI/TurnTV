@@ -42,6 +42,15 @@ func run() -> void:
     tv._build_pipeline()
     tv._build_close_button()
     tv._build_param_panel()
+    # Range emits value_changed only inside the tree. Keep desktop capture inactive.
+    tv.param_panel.reparent(root, false)
+    var opacity = tv.param_controls.reflection_amount
+    check(opacity.get_parent().get_child(0).text == ("映り込みの不透明度" if ja else "Reflection Opacity"), "TurnTV reflection label")
+    check(is_equal_approx(opacity.value, 0.34), "TurnTV default reflection")
+    for amount in [0.0, 0.65, 1.0]:
+        opacity.value = amount
+        check(is_equal_approx(tv.bezel_material.get_shader_parameter("reflection_amount"), amount), "TurnTV reflection slider")
+    tv.param_panel.reparent(tv, false)
     check(tv.close_button.tooltip_text == ("終了" if ja else "Exit"), "TurnTV exit")
     check(tv.param_controls.follow_window.get_parent().get_child(0).text == ("映す範囲をウィンドウに追従" if ja else "Follow Window"), "Window tracking")
     check(tv.param_controls.mask_type.get_item_text(1) == ("スロットマスク" if ja else "Slot Mask"), "TurnTV mask")

@@ -86,6 +86,7 @@ const PARAM_DEFS: Array = [
     {"name": "halation_threshold", "label": "ハレーション閾値", "min": 0.0, "max": 1.0, "step": 0.001, "def": 0.65, "target": TARGET_DISPLAY},
     {"section": "アプリ設定"},
     {"name": "bezel_enabled", "label": "ベゼル表示（映り込み）", "def": false, "target": TARGET_APP, "type": "bool"},
+    {"name": "reflection_amount", "label": "映り込みの不透明度", "min": 0.0, "max": 1.0, "step": 0.01, "def": 0.34, "target": TARGET_APP},
     {"name": "always_on_top", "label": "常に最前面", "def": true, "target": TARGET_APP, "type": "bool"},
     {"name": "follow_window", "label": "映す範囲をウィンドウに追従", "def": true, "target": TARGET_APP, "type": "bool"},
     {"name": "capture_interval", "label": "キャプチャ間隔[フレーム]", "min": 1, "max": 30, "step": 1, "def": 3, "target": TARGET_APP, "type": "int"},
@@ -269,6 +270,9 @@ func _apply_param(param_name: String, value) -> void:
         if param_name == "bezel_enabled":
             bezel_rect.visible = bool(value) and mode == Mode.TV
             _update_tv_layout()
+        elif param_name == "reflection_amount":
+            param_values.reflection_amount = clampf(float(value), 0.0, 1.0)
+            bezel_material.set_shader_parameter(param_name, param_values.reflection_amount)
         elif param_name == "capture_interval":
             capture_interval = int(value)
         elif param_name == "always_on_top":

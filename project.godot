@@ -11,10 +11,13 @@ config_version=5
 [application]
 
 config/name="turnTV"
-config/version="1.0.4"
+config/version="1.0.5"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.6", "GL Compatibility")
-config/icon="res://icon.svg"
+config/icon="res://assets/turntv.png"
+config/windows_native_icon="res://assets/turntv.ico"
+boot_splash/show_image=false
+boot_splash/bg_color=Color(0, 0, 0, 1)
 
 [display]
 

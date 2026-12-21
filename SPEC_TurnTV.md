@@ -143,6 +143,8 @@ Presets change only video parameters. They do not change the capture interval, c
 
 | Setting | Default | Range |
 |---|---:|---:|
+| Reflective bezel | Off | On/Off |
+| Reflection opacity | 0.34 | 0–1 |
 | Always on top | On | On/Off |
 | Follow the window (映す範囲をウィンドウに追従) | On | On/Off |
 | Capture interval in frames | 3 | 1-30 |

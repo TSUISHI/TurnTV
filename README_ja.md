@@ -11,9 +11,9 @@
 | アプリ | 用途 | ダウンロード |
 |---|---|---|
 | **TurnTVPlayer** | 動画ファイルやIPTVを再生 | [TurnTVPlayer v1.2.7（ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.7/turnTVPlayer-Windows-x64.zip) |
-| **TurnTV** | デスクトップの一部をリアルタイム表示 | [TurnTV v1.0.4（EXE）](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.4/TurnTV_v1.0.4.exe) |
+| **TurnTV** | デスクトップの一部をリアルタイム表示 | [TurnTV v1.0.5（EXE）](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.5/TurnTV_v1.0.5.exe) |
 
-[TurnTVPlayerのリリース情報とSHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.2.7) ・ [TurnTVのリリース情報](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.4)
+[TurnTVPlayerのリリース情報とSHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.2.7) ・ [TurnTVのリリース情報](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.5)
 
 **TurnTVPlayer v1.2.7 ZIP — SHA-256**
 
@@ -23,7 +23,7 @@
 
 **TurnTVPlayerの旧版（Windows x64 ZIP）**  [v1.2.6](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.6/turnTVPlayer-Windows-x64.zip) ・ [v1.2.5](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.5/turnTVPlayer-Windows-x64.zip) ・ [v1.2.4](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) · [v1.2.3](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) · [v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) · [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) · [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) · [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
 
-**TurnTVの旧版（Windows x64 EXE）**  [v1.0.3](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.3/TurnTV_v1.0.3.exe) · [v1.0.2](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.2/TurnTV_v1.0.2.exe)
+**TurnTVの旧版（Windows x64 EXE）**  [v1.0.4](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.4/TurnTV_v1.0.4.exe) · [v1.0.3](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.3/TurnTV_v1.0.3.exe) · [v1.0.2](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.2/TurnTV_v1.0.2.exe)
 
 ## TurnTVPlayer
 
@@ -142,9 +142,11 @@ C++拡張を再ビルドする場合は、GitとVisual StudioのC++ビルドツ�
 
 ### デスクトップの一部をブラウン管風に表示する
 
-[TurnTV v1.0.4（Windows x64）](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.4) から `TurnTV_v1.0.4.exe` をダウンロードして起動します。このファイルは画面キャプチャ用の単体実行ファイルです。ソースから起動する場合は `godot --path .` を実行します。
+[TurnTV v1.0.5（Windows x64）](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.5) から `TurnTV_v1.0.5.exe` をダウンロードして起動します。このファイルは画面キャプチャ用の単体実行ファイルです。ソースから起動する場合は `godot --path .` を実行します。
 
 複数のモニターを使う場合は、範囲選択中に **← / →** で取得元を切り替えられます。TV画面の右クリックメニューから **「取得元モニターを選択」** で直接指定することもできます。範囲を確定するとTVは元のモニターに戻ります。Escで再選択を取り消せます。
+
+右クリックで「アプリ設定」を開き、「ベゼル表示（映り込み）」をオンにすると、映像の縦横比に合わせて枠が付きます。「映り込みの不透明度」は初期値が0.34で、0にすると枠を残して反射だけを消せます。
 
 画面が暗くなったら、映したい範囲をドラッグして囲みます。選んだ範囲が別ウィンドウに表示され、元の画面の変化がリアルタイムで反映されます。
 
@@ -165,16 +167,16 @@ TurnTVはWindowsの表示言語が日本語なら日本語、それ以外なら�
 TurnTVではベゼル表示の初期設定はオフです。「アプリ設定」→「ベゼル表示（映り込み）」で切り替えられます。画面キャプチャの詳細は [日本語仕様書](SPEC_Turn_ja.md)（[English](SPEC_TurnTV.md)）をご覧ください。
 
 <details>
-<summary>PowerShellで TurnTV_v1.0.4.exe のハッシュを確認する</summary>
+<summary>PowerShellで TurnTV_v1.0.5.exe のハッシュを確認する</summary>
 
 ```powershell
-Get-FileHash TurnTV_v1.0.4.exe -Algorithm SHA256
+Get-FileHash TurnTV_v1.0.5.exe -Algorithm SHA256
 ```
 
 画面キャプチャ版の実行ファイルに対応するSHA-256は次の値です。
 
 ```text
-B4642813DAA7214E4987FDC90EAC500AAE978AD33FE1B7C84A919D81022FEDDD
+4C1DC89A37CE0B22DBCD5739A7DE558F8DAD864FF95E5C089377CE3F2AA98DC8
 ```
 
 </details>

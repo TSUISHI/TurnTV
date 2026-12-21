@@ -342,16 +342,9 @@ func _build_param_row(vbox: VBoxContainer, definition: Dictionary) -> void:
     if definition["name"] in ["capture_interval", "canvas_width", "canvas_height", "interlace_enabled", "interlace_bob_px", "interlace_dim", "follow_window"]:
         return
     super._build_param_row(vbox, definition)
-    if definition["name"] == "bezel_enabled":
-        super._build_param_row(vbox, {"name": "reflection_amount", "label": "映り込みの不透明度",
-            "min": 0.0, "max": 1.0, "step": 0.01})
 
 func _apply_param(param_name: String, value) -> void:
     if param_name in ["capture_interval", "canvas_width", "canvas_height", "interlace_enabled", "interlace_bob_px", "follow_window"]:
-        return
-    if param_name == "reflection_amount":
-        param_values.reflection_amount = clampf(float(value), 0.0, 1.0)
-        bezel_material.set_shader_parameter(param_name, param_values.reflection_amount)
         return
     super._apply_param(param_name, value)
 
@@ -1431,8 +1424,6 @@ func _load_settings() -> void:
     _select_portrait_mode("off" if parsed.get("rotation_disabled", saved_mode == "off") else "auto")
     var values = parsed.get("params", {})
     if values is Dictionary:
-        if values.has("reflection_amount"):
-            _apply_param("reflection_amount", values.reflection_amount)
         for definition in PARAM_DEFS:
             var name_value: String = definition.get("name", "")
             if name_value == "bezel_enabled" and int(parsed.get("version", 1)) < 2:

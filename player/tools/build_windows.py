@@ -1,6 +1,7 @@
 """Build the Windows player plus its bundled decoder; does not change TurnTV."""
 import argparse
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -45,8 +46,7 @@ def main():
         project = work / 'project'
         project.mkdir()
         for name in ['main.gd', 'main.gd.uid', 'ui_language.gd', 'main.tscn', 'window_tracker.gd', 'crt_signal.gdshader',
-                     'crt_signal.gdshader.uid', 'crt_display.gdshader', 'bezel.gdshader',
-                     'icon.svg']:
+                     'crt_signal.gdshader.uid', 'crt_display.gdshader', 'bezel.gdshader']:
             shutil.copy2(repo / name, project / name)
         shutil.copytree(repo / 'player', project / 'player',
                         ignore=shutil.ignore_patterns('__pycache__', 'tests', 'tools', 'backend', 'native'))
@@ -60,14 +60,11 @@ def main():
             'res://player/native/bin/turntv.gdextension\n', encoding='utf-8')
         config = (repo / 'project.godot').read_text(encoding='utf-8')
         config = config.replace('config/name="turnTV"', 'config/name="turnTVPlayer"')
-        config = config.replace('config/version="1.0.1"', f'config/version="{version}"')
+        config = re.sub(r'(?m)^config/version=.*$', f'config/version="{version}"', config)
         config = config.replace('window/size/always_on_top=true', 'window/size/always_on_top=false')
-        # Original CRT icon for the window, taskbar and exe; no Godot boot logo.
-        config = config.replace('config/icon="res://icon.svg"', '\n'.join([
-            'config/icon="res://player/icon/turntvplayer_icon_256.png"',
-            'config/windows_native_icon="res://player/icon/turntvplayer.ico"',
-            'boot_splash/show_image=false',
-            'boot_splash/bg_color=Color(0, 0, 0, 1)']))
+        # Keep the player's CRT icon independent of the desktop capture app.
+        config = re.sub(r'(?m)^config/icon=.*$', 'config/icon="res://player/icon/turntvplayer_icon_256.png"', config)
+        config = re.sub(r'(?m)^config/windows_native_icon=.*$', 'config/windows_native_icon="res://player/icon/turntvplayer.ico"', config)
         config = config.replace('run/main_scene="res://main.tscn"',
                                 'run/main_scene="res://player/player.tscn"')
         (project / 'project.godot').write_text(config, encoding='utf-8')
