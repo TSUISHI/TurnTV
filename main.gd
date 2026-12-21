@@ -356,6 +356,8 @@ func _build_pipeline() -> void:
     canvas_bg.size = Vector2(canvas_size)
     canvas_viewport.add_child(canvas_bg)
     capture_view = TextureRect.new()
+    # 取得画像の原寸を最小サイズにせず、毎フレームGPUでキャンバス内へ縮小します。
+    capture_view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
     capture_view.stretch_mode = TextureRect.STRETCH_SCALE
     capture_view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
     canvas_viewport.add_child(capture_view)
