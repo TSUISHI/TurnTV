@@ -34,15 +34,15 @@ def main():
 
 ### 更新内容
 
-- 「映像調整」→「モニター」で **4:3（標準）** と **16:9（地デジ）** を切り替えられます。16:9の動画は16:9を選ぶと左右まで表示できます。RF処理の内部解像度はどちらも560×420です。
-- 映像上でマウスホイールを回すと、10～800%の範囲で拡大・縮小できます。画面比率と倍率は次回起動時にも引き継ぎます。
-- 軽微な不具合を解消しました。
+- 「映像調整」→「ブラウン管回転」を **無効** にすると、縦長動画の上下を切らずに、横向きの走査線で表示できます。
+- 映像やベゼルを左ドラッグしてブラウン管全体を移動できます。**0キー** で倍率を100%に戻し、中央に配置します。
+- 「開く」→ ドライブ一覧の **Network** から、Windowsの共有フォルダーを参照できます。共有パスの直接入力にも対応しました。
 
 ### What's new
 
-- Select **4:3** or **16:9** under **Picture → Monitor**. The 16:9 setting shows the full width of widescreen videos while retaining the 560×420 RF signal raster.
-- Scroll over the picture to zoom from 10% to 800%. The player remembers both the monitor setting and zoom level.
-- Fixed minor bugs.
+- Set **Picture → CRT rotation** to **Off** to see the full portrait video upright with horizontal scanlines.
+- Drag the picture or bezel with the left mouse button to move the entire CRT. Press **0** to center it and restore 100% zoom.
+- Select **Network** in the drive list to browse Windows shared folders or enter a network path directly.
 
 ### Download / ダウンロード
 
