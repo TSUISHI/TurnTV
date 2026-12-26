@@ -10,18 +10,18 @@ English | [日本語](README_ja.md)
 
 | App | Use it to | Download |
 |---|---|---|
-| **TurnTVPlayer** | Watch IPTV and play local videos | [Download TurnTVPlayer v1.2.7 (ZIP)](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.7/turnTVPlayer-Windows-x64.zip) |
+| **TurnTVPlayer** | Watch IPTV and play local videos | [Download TurnTVPlayer v1.3.0 (ZIP)](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.0/turnTVPlayer-Windows-x64.zip) |
 | **TurnTV** | View a live area of your desktop | [Download TurnTV v1.0.5 (EXE)](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.5/TurnTV_v1.0.5.exe) |
 
-[TurnTVPlayer release notes and SHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.2.7) · [TurnTV release notes](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.5)
+[TurnTVPlayer release notes and SHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.3.0) · [TurnTV release notes](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.5)
 
-**TurnTVPlayer v1.2.7 ZIP — SHA-256**
+**TurnTVPlayer v1.3.0 ZIP — SHA-256**
 
 ```text
-7A64FA39ABCF9F9D4FA15C1820837ACBB8C3209C06BE84366A9A5A175F9BC3F7
+52449E517089DA76B19749B417253F785BA3615A9BDFFB6992ACB93081863979
 ```
 
-**Previous TurnTVPlayer versions (Windows x64 ZIP)**  [v1.2.6](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.6/turnTVPlayer-Windows-x64.zip) · [v1.2.5](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.5/turnTVPlayer-Windows-x64.zip) · [v1.2.4](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) · [v1.2.3](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) · [v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) · [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) · [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) · [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
+**Previous TurnTVPlayer versions (Windows x64 ZIP)**  [v1.2.7](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.7/turnTVPlayer-Windows-x64.zip) · [v1.2.6](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.6/turnTVPlayer-Windows-x64.zip) · [v1.2.5](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.5/turnTVPlayer-Windows-x64.zip) · [v1.2.4](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) · [v1.2.3](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) · [v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) · [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) · [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) · [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
 
 **Previous TurnTV releases (Windows x64 EXE)**  [v1.0.4](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.4/TurnTV_v1.0.4.exe) · [v1.0.3](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.3/TurnTV_v1.0.3.exe) · [v1.0.2](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.2/TurnTV_v1.0.2.exe)
 
@@ -33,7 +33,7 @@ Starting with v1.2.2, TurnTVPlayer uses Japanese on systems with Japanese as the
 
 ### Play a video on Windows
 
-1. [Download the TurnTVPlayer ZIP](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.7/turnTVPlayer-Windows-x64.zip).
+1. [Download the TurnTVPlayer ZIP](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.0/turnTVPlayer-Windows-x64.zip).
 2. Extract the entire archive. Keep `turnTVPlayer.exe`, `turntv_decoder.exe` and `turntv.dll` together. The packaged player includes its decoder, so you can run it without installing Python.
 3. Start `turnTVPlayer.exe` and drop a video onto the window, or press **Ctrl+O**. Opening another video through Windows sends it to the running player.
 
@@ -65,15 +65,15 @@ The stream URLs come from [Free-TV’s Japan list](https://github.com/Free-TV/IP
 
 ### Portrait video and CRT rotation
 
-Under **Picture → CRT rotation**, choose **Auto** to detect orientation when opening a file. **Off** keeps the original 4:3 crop and disables both rotations until you select Auto. **90° clockwise**, **90° counterclockwise** and **180°** override the current file. Controls always stay upright.
+Under **Picture → CRT rotation**, choose **Auto** to detect orientation when opening a file. **Off** keeps the selected monitor crop and disables both rotations until you select Auto. **90° clockwise**, **90° counterclockwise** and **180°** override the current file. Controls always stay upright.
 
 - **Show portrait videos sideways** defaults to **Auto**. In Auto, portrait videos stay upright until you explicitly select a 90° rotation. **On** keeps them sideways and **Off** keeps them upright. This setting does not affect landscape videos or override CRT rotation set to Off or 180°.
 - Choosing either 90° direction also saves your preferred direction for Auto under your Windows account. The default is clockwise.
-- For a sideways recording stored as landscape video, use either 90° direction to turn it upright. **180°** displays the centered 4:3 picture upside down.
+- For a sideways recording stored as landscape video, use either 90° direction to turn it upright. **180°** displays the centered picture upside down.
 
 ### What happens to the picture?
 
-- **Landscape video.** The player takes a centered 4:3 crop and scales it to 560 × 420. A 16:9 video loses 12.5% on each side. The player accounts for non-square pixels in DVD and DV footage.
+- **Landscape video.** Select **Picture → Monitor** to center-crop to 4:3 or 16:9. Choose 16:9 to see the full width of widescreen videos. Both modes use the same 560 × 420 RF raster. Scroll over the picture to zoom from 10% to 800%. The player accounts for non-square pixels in DVD and DV footage.
 - **Interlaced motion.** For interlaced recordings, the player separates the fields before scaling. A 29.97 fps recording displays 59.94 fields per second, alternating between two sets of 210 lines. The previous field stays visible at 72% brightness by default. Adjust it from 0% to 100% under **Previous Field Level**.
 - **Progressive playback.** Progressive video uses all 420 lines. For interlaced material, enable **Deinterlace** to reconstruct a full picture for each field with FFmpeg's BWDIF filter. You can override automatic field order with TFF or BFF.
 

@@ -10,18 +10,18 @@
 
 | アプリ | 用途 | ダウンロード |
 |---|---|---|
-| **TurnTVPlayer** | 動画ファイルやIPTVを再生 | [TurnTVPlayer v1.2.7（ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.7/turnTVPlayer-Windows-x64.zip) |
+| **TurnTVPlayer** | 動画ファイルやIPTVを再生 | [TurnTVPlayer v1.3.0（ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.0/turnTVPlayer-Windows-x64.zip) |
 | **TurnTV** | デスクトップの一部をリアルタイム表示 | [TurnTV v1.0.5（EXE）](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.5/TurnTV_v1.0.5.exe) |
 
-[TurnTVPlayerのリリース情報とSHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.2.7) ・ [TurnTVのリリース情報](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.5)
+[TurnTVPlayerのリリース情報とSHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.3.0) ・ [TurnTVのリリース情報](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.5)
 
-**TurnTVPlayer v1.2.7 ZIP — SHA-256**
+**TurnTVPlayer v1.3.0 ZIP — SHA-256**
 
 ```text
-7A64FA39ABCF9F9D4FA15C1820837ACBB8C3209C06BE84366A9A5A175F9BC3F7
+52449E517089DA76B19749B417253F785BA3615A9BDFFB6992ACB93081863979
 ```
 
-**TurnTVPlayerの旧版（Windows x64 ZIP）**  [v1.2.6](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.6/turnTVPlayer-Windows-x64.zip) ・ [v1.2.5](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.5/turnTVPlayer-Windows-x64.zip) ・ [v1.2.4](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) · [v1.2.3](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) · [v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) · [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) · [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) · [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
+**TurnTVPlayerの旧版（Windows x64 ZIP）**  [v1.2.7](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.7/turnTVPlayer-Windows-x64.zip) ・ [v1.2.6](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.6/turnTVPlayer-Windows-x64.zip) ・ [v1.2.5](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.5/turnTVPlayer-Windows-x64.zip) ・ [v1.2.4](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) · [v1.2.3](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) · [v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) · [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) · [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) · [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
 
 **TurnTVの旧版（Windows x64 EXE）**  [v1.0.4](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.4/TurnTV_v1.0.4.exe) · [v1.0.3](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.3/TurnTV_v1.0.3.exe) · [v1.0.2](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.2/TurnTV_v1.0.2.exe)
 
@@ -33,7 +33,7 @@ TurnTVPlayer v1.2.2以降は、OSの表示言語が日本語なら日本語、�
 
 ### Windowsで動画を再生する
 
-1. [TurnTVPlayerのZIPファイル](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.7/turnTVPlayer-Windows-x64.zip)をダウンロードします。
+1. [TurnTVPlayerのZIPファイル](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.0/turnTVPlayer-Windows-x64.zip)をダウンロードします。
 2. ZIPをフォルダーごと展開します。`turnTVPlayer.exe`、`turntv_decoder.exe`、`turntv.dll` は同じフォルダーに置いてください。配布版にはデコーダーが付属し、Pythonのインストールは不要です。
 3. `turnTVPlayer.exe` を起動して動画をドロップするか、**Ctrl+O** でファイルを開きます。起動中にエクスプローラーから別の動画を開くと、同じウィンドウで再生します。
 
@@ -71,10 +71,10 @@ M3UをTurnTVPlayerにドロップすると、ウェザーニュースLiVE、NHK 
 
 | 設定 | 動作 |
 | --- | --- |
-| 自動判定 | ファイルを開いたときに縦横比を判定します。縦長なら全体を表示し、横長なら中央4:3を表示します。 |
-| 無効 | 内部回転と表示時の逆回転を止めて中央4:3で表示します。「自動判定」を選ぶまで、再起動しても無効のままです。 |
+| 自動判定 | ファイルを開いたときに縦横比を判定します。縦長なら全体を表示し、横長なら選択した画面比率で中央を表示します。 |
+| 無効 | 内部回転と表示時の逆回転を止めて選択した画面比率で表示します。「自動判定」を選ぶまで、再起動しても無効のままです。 |
 | 右90°・左90° | 縦長動画は処理方向を選択します。横長動画は映像を指定方向に回して表示します。 |
-| 180° | 中央4:3の映像を上下逆のまま表示します。 |
+| 180° | 選択した画面比率の映像を上下逆のまま表示します。 |
 
 「縦長を横に倒す」は次の3種類です。横長動画には影響しません。「ブラウン管回転」が「無効」または「180°」のときは、そちらを優先します。
 
@@ -88,7 +88,7 @@ M3UをTurnTVPlayerにドロップすると、ウェザーニュースLiVE、NHK 
 
 ### 映像の見え方
 
-- **横長動画**　映像の中央を4:3に切り出し、560 × 420画素で表示します。16:9の動画では左右をそれぞれ12.5%ずつカットします。DVDやDVなど、画素が正方形でない映像でも元の縦横比を考慮します。
+- **横長動画**　「映像調整」→「モニター」で4:3または16:9を選び、映像の中央を切り出します。16:9の動画は16:9を選ぶと左右まで表示できます。RF処理はどちらも560 × 420画素です。映像上でホイールを回すと10～800%の範囲で拡大・縮小できます。DVDやDVなど、画素が正方形でない映像でも元の縦横比を考慮します。
 - **インターレースの動きを残す**　奇数・偶数ラインを縮小前に分離し、210ラインずつ交互に更新します。毎秒29.97フレームの映像なら毎秒59.94フィールドで再生します。直前のフィールドは初期設定で72%の明るさで残ります。「前フィールドの明るさ」で0～100%に調整できます。
 - **全ラインを毎回表示する**　プログレッシブ動画は420ラインすべてを使います。インターレース動画でも「インターレース解除」をオンにすると、FFmpegのBWDIFで各フィールドの欠けたラインを補間します。フィールド順は自動判定のほか、上先行（TFF）・下先行（BFF）も選べます。
 
