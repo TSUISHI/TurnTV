@@ -52,6 +52,8 @@ var loop_enabled := false
 var dropped_fields := 0
 var current_field := -1
 var last_deinterlaced := false
+var monitor_select: OptionButton
+var picture_area := Control.new()
 var portrait_aspect := 0.0
 var sideways_input := false
 const PORTRAIT_MODES := ["auto", "off", "cw", "ccw", "180"]
@@ -188,6 +190,12 @@ func _ready() -> void:
     _init_param_values()
     param_values["always_on_top"] = false
     _build_pipeline()
+    # Clip magnified video at the toolbar boundaries.
+    picture_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    picture_area.clip_contents = true
+    add_child(picture_area)
+    move_child(picture_area, tv_display.get_index())
+    tv_display.reparent(picture_area, false)
     field_material.shader = load("res://player/field_lines.gdshader")
     bezel_material.set_shader_parameter("reflection_min_luma", 0.035)
     bezel_material.set_shader_parameter("reflection_outer_darkening", 0.5)
@@ -225,6 +233,7 @@ func _save_user_preset() -> void:
     for key in param_controls:
         if key != "always_on_top":
             preset.set_value("video", key, param_values[key])
+    preset.set_value("playback", "wide", monitor_select.selected == 1)
     preset.set_value("playback", "deinterlace", deinterlace_check.button_pressed)
     preset.set_value("playback", "portrait_clockwise", preferred_clockwise)
     preset.set_value("playback", "portrait_sideways", SIDEWAYS_MODES[sideways_select.selected])
@@ -256,13 +265,16 @@ func _restore_user_preset() -> void:
         if key != "always_on_top" and preset.has_section_key("video", key):
             values[key] = preset.get_value("video", key)
     _apply_preset(values)
+    var old_monitor := monitor_select.selected
+    monitor_select.select(int(bool(preset.get_value("playback", "wide", old_monitor == 1))))
+    _update_tv_layout()
     var old_mode := portrait_select.selected
     var old_deinterlace := deinterlace_check.button_pressed
     preferred_clockwise = preset.get_value("playback", "portrait_clockwise", preferred_clockwise)
     _restore_sideways_mode(preset.get_value("playback", "portrait_sideways", SIDEWAYS_MODES[sideways_select.selected]))
     var restart := _select_portrait_mode(preset.get_value("playback", "portrait_mode", PORTRAIT_MODES[old_mode]))
     deinterlace_check.set_pressed_no_signal(preset.get_value("playback", "deinterlace", old_deinterlace))
-    if decoder_pid > 0 and (restart or old_deinterlace != deinterlace_check.button_pressed):
+    if decoder_pid > 0 and (restart or old_monitor != monitor_select.selected or old_deinterlace != deinterlace_check.button_pressed):
         seek_to(position_seconds)
 
 func _select_portrait_mode(value: String) -> bool:
@@ -291,7 +303,7 @@ func _restore_sideways_mode(value: Variant) -> void:
         value = "on" if value else "off"
     sideways_select.select(maxi(0, SIDEWAYS_MODES.find(value)))
 
-func _rotation_option(vbox: VBoxContainer, title: String, choices: Array) -> OptionButton:
+func _choice_option(vbox: VBoxContainer, title: String, choices: Array) -> OptionButton:
     var row := HBoxContainer.new()
     vbox.add_child(row)
     var label := Label.new()
@@ -319,7 +331,14 @@ func _build_extra_options(vbox: VBoxContainer) -> void:
             seek_to(position_seconds)
     )
     vbox.add_child(deinterlace_check)
-    portrait_select = _rotation_option(vbox, "ブラウン管回転", ["自動判定", "無効", "右90°", "左90°", "180°"])
+    monitor_select = _choice_option(vbox, "モニター", ["4:3（標準）", "16:9（地デジ）"])
+    monitor_select.item_selected.connect(func(_index: int):
+        _update_tv_layout()
+        _save_settings()
+        if decoder_pid > 0:
+            seek_to(position_seconds)
+    )
+    portrait_select = _choice_option(vbox, "ブラウン管回転", ["自動判定", "無効", "右90°", "左90°", "180°"])
     portrait_select.item_selected.connect(func(index: int):
         var restart := _select_portrait_mode(PORTRAIT_MODES[index])
         _save_settings()
@@ -327,7 +346,7 @@ func _build_extra_options(vbox: VBoxContainer) -> void:
             seek_to(position_seconds)
     )
     portrait_select.tooltip_text = UI.text("右90°・左90°で選んだ向きは、次回の自動判定でも使われます。")
-    sideways_select = _rotation_option(vbox, "縦長を横に倒す", ["自動", "無効", "有効"])
+    sideways_select = _choice_option(vbox, "縦長を横に倒す", ["自動", "無効", "有効"])
     sideways_select.tooltip_text = UI.text("自動では、右90°・左90°を手動で選んだときだけ横倒しにします。")
     sideways_select.item_selected.connect(func(index: int):
         sideways_select.select(index)
@@ -542,7 +561,7 @@ func _build_player_ui() -> void:
     volume_slider.value_changed.connect(_set_volume)
     transport.add_child(volume_slider)
     status_label = Label.new()
-    status_label.text = UI.text("動画を開くか、ファイルをドロップしてください。560×420 / 中央4:3")
+    status_label.text = UI.text("動画を開くか、ファイルをドロップしてください。")
     status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
     bottom.add_child(status_label)
     audio_player = AudioStreamPlayer.new()
@@ -722,6 +741,8 @@ func _start_decoder(target: float, remain_paused: bool, foreground_on_start := f
     var args := PackedStringArray(["--port", str(port), "--token", token,
         "--position", str(target), "--field-order", field_order,
         "--portrait", decoder_orientation, movie_path])
+    if monitor_select.selected == 1:
+        args.insert(args.size() - 1, "--wide")
     # A paused seek needs no PCM. Resume restarts from the selected PTS with
     # both tracks, avoiding bounded queues waiting for the other stream.
     if remain_paused:
@@ -1182,7 +1203,7 @@ func _update_video_status() -> void:
     var mode_text := "420i / %.2f fields/s" % (fps * 2.0) if current_field >= 0 else "420p / %.2f fps" % fps
     if last_deinterlaced:
         mode_text = UI.text("420p / %.2f fps（解除）") % (fps * 2.0)
-    var status_format := UI.text("%s — %s / 中央4:3")
+    var status_format := UI.text("%s — %s / 中央16:9") if monitor_select.selected == 1 else UI.text("%s — %s / 中央4:3")
     if portrait_aspect > 0.0:
         status_format = UI.text("%s — %s / 縦長") if display_turn != 0 else UI.text("%s — %s / 横倒し")
     status_label.text = status_format % [playlist.names[movie_path], mode_text]
@@ -1253,18 +1274,24 @@ func _update_tv_layout() -> void:
     var margin := clampf(minf(view_area.size.x, view_area.size.y) * 0.06, 8.0, 160.0) if bool(param_values.get("bezel_enabled", false)) else 0.0
     var inset := 0.0 if screen_check.button_pressed and margin == 0.0 else margin + 4.0
     var available := (view_area.size - Vector2.ONE * inset * 2.0).max(Vector2.ONE)
-    var display_size := Vector2(VIDEO_SIZE)
+    picture_area.position = view_area.position
+    picture_area.size = view_area.size
+    # RF always samples 560x420. Expand anamorphic video only at the CRT output.
+    var display_size := Vector2(16, 9) if monitor_select.selected == 1 else Vector2(4, 3)
     if portrait_aspect > 0.0 and decoder_orientation != "off":
         display_size = Vector2(portrait_aspect, 1.0) if display_turn != 0 else Vector2(1.0, portrait_aspect)
-    tv_display.size = display_size * minf(available.x / display_size.x, available.y / display_size.y)
-    tv_display.position = view_area.position + (view_area.size - tv_display.size) * 0.5
+    tv_display.size = display_size * minf(available.x / display_size.x, available.y / display_size.y) * zoom
+    tv_display.position = (view_area.size - tv_display.size) * 0.5
+    var screen := tv_display.get_global_rect()
+    var visible_screen := screen.intersection(view_area)
     if progress_panel != null:
         overlay_controls.visible = screen_check.button_pressed or get_window().mode == Window.MODE_FULLSCREEN
         var bar_height := 74.0 if overlay_controls.visible else 36.0
-        var bar_width := minf(1100, (view_area.size.x if display_turn != 0 else tv_display.size.x) - 24)
+        var bar_width := clampf((view_area.size.x if display_turn != 0 else visible_screen.size.x) - 24, 400, 1100)
         progress_panel.size = Vector2(bar_width, bar_height)
-        progress_panel.position = tv_display.position + Vector2((tv_display.size.x - bar_width) * 0.5, tv_display.size.y - bar_height - 12)
-        command_label.position = tv_display.position + Vector2(12, 12)
+        progress_panel.position = Vector2(view_area.get_center().x - progress_panel.size.x * 0.5,
+            maxf(view_area.position.y, visible_screen.end.y - bar_height - 12))
+        command_label.position = visible_screen.position + Vector2(12, 12)
     capture_view.size = Vector2(VIDEO_SIZE)
     capture_view.position = Vector2.ZERO
     capture_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -1272,7 +1299,7 @@ func _update_tv_layout() -> void:
     var raster_size := Vector2(tv_display.size.y, tv_display.size.x) if display_turn != 0 else tv_display.size
     display_material.set_shader_parameter("output_size", raster_size)
     bezel_material.set_shader_parameter("window_size", win_size)
-    bezel_material.set_shader_parameter("screen_rect", Vector4(tv_display.position.x / win_size.x, tv_display.position.y / win_size.y, tv_display.size.x / win_size.x, tv_display.size.y / win_size.y))
+    bezel_material.set_shader_parameter("screen_rect", Vector4(screen.position.x / win_size.x, screen.position.y / win_size.y, tv_display.size.x / win_size.x, tv_display.size.y / win_size.y))
     bezel_material.set_shader_parameter("carbon_distance_px", maxf(0, margin - 4.0))
 
 func _draw() -> void:
@@ -1320,6 +1347,14 @@ func _toggle_settings() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
     if closing or dialog.visible or playlist.visible or error_dialog.visible:
+        return
+    if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+        if not picture_area.get_global_rect().has_point(event.position) or (param_panel.visible and param_panel.get_global_rect().has_point(event.position)):
+            return
+        zoom = clampf(zoom * ZOOM_STEP if event.button_index == MOUSE_BUTTON_WHEEL_UP else zoom / ZOOM_STEP, ZOOM_MIN, ZOOM_MAX)
+        _update_tv_layout()
+        _command("%d%%" % roundi(zoom * 100))
+        get_viewport().set_input_as_handled()
         return
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
         if not tv_display.get_global_rect().has_point(event.position):
@@ -1403,6 +1438,7 @@ func _save_settings() -> void:
     if file:
         _remember_window()
         file.store_string(JSON.stringify({"version": 2, "params": param_values, "volume": volume_value,
+            "wide": monitor_select.selected == 1, "zoom": zoom,
             "field_order": field_order, "deinterlace": deinterlace_check.button_pressed,
             "portrait_clockwise": preferred_clockwise,
             "portrait_sideways": SIDEWAYS_MODES[sideways_select.selected],
@@ -1416,6 +1452,8 @@ func _load_settings() -> void:
     var parsed = JSON.parse_string(FileAccess.get_file_as_string(PLAYER_SETTINGS))
     if not parsed is Dictionary:
         return
+    monitor_select.select(int(bool(parsed.get("wide", false))))
+    zoom = clampf(float(parsed.get("zoom", 1.0)), ZOOM_MIN, ZOOM_MAX)
     field_order = str(parsed.get("field_order", "auto"))
     deinterlace_check.set_pressed_no_signal(bool(parsed.get("deinterlace", false)))
     preferred_clockwise = bool(parsed.get("portrait_clockwise", true))

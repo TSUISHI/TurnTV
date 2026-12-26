@@ -34,13 +34,16 @@ def send(sock, kind, data=b"", **metadata):
         sock.sendall(data)
 
 
-def crop_rect(width, height, sar=Fraction(1), interlaced=False):
-    """Centered 4:3 display crop, accounting for non-square DVD/DV pixels."""
-    sar = float(sar or 1)
+def crop_rect(width, height, sar=Fraction(1), interlaced=False, wide=False):
+    """Centered monitor crop, accounting for non-square DVD/DV pixels."""
+    # Keep rational DVD pixel ratios exact before rounding down to even rows.
+    sar = sar or 1
     if not math.isfinite(sar) or sar <= 0:
-        sar = 1.0
-    cw = min(width, int(height * 4 / 3 / sar))
-    ch = min(height, int(width * sar * 3 / 4))
+        sar = 1
+    sar = Fraction(sar)
+    x, y = (16, 9) if wide else (4, 3)
+    cw = min(width, int(height * x / (y * sar)))
+    ch = min(height, int(width * sar * y / x))
     # Chroma alignment; interlaced vertical cropping must preserve line parity.
     align = 4 if interlaced else 2
     cw = max(2, cw // 2 * 2)
@@ -86,7 +89,8 @@ def plane_signature(frame, parity=None):
 
 
 class VideoConverter:
-    def __init__(self, stream, mode="auto", deinterlace=False, portrait="auto", live=False):
+    def __init__(self, stream, mode="auto", deinterlace=False, portrait="auto", live=False, wide=False):
+        self.wide = wide
         self.stream, self.mode = stream, mode
         self.deinterlace = deinterlace
         self.portrait = portrait
@@ -176,7 +180,7 @@ class VideoConverter:
             filters = []
             if not self.portrait_aspect:
                 full_height = frame.height * (2 if interlaced else 1)
-                cw, ch, cx, cy = crop_rect(frame.width, full_height, self.stream.sample_aspect_ratio, interlaced)
+                cw, ch, cx, cy = crop_rect(frame.width, full_height, self.stream.sample_aspect_ratio, interlaced, self.wide)
                 if interlaced:
                     ch, cy = ch // 2, cy // 2
                 filters.append(("crop", f"{cw}:{ch}:{cx}:{cy}"))
@@ -220,7 +224,7 @@ def input_options(path):
 
 
 def events(path, position=0.0, mode="auto", deinterlace=False, decode_threads=0, video_only=False,
-           portrait="auto"):
+           portrait="auto", wide=False):
     import av
     with av.open(str(path), **input_options(path)) as container:
         if not container.streams.video:
@@ -250,7 +254,7 @@ def events(path, position=0.0, mode="auto", deinterlace=False, decode_threads=0,
         if position > 2.0:
             container.seek(int((position + origin - 2.0) / video.time_base),
                            stream=video, backward=True, any_frame=False)
-        converter = VideoConverter(video, mode, deinterlace, portrait, live=is_network(path))
+        converter = VideoConverter(video, mode, deinterlace, portrait, live=is_network(path), wide=wide)
         resampler = av.AudioResampler(format="flt", layout="stereo", rate=AUDIO_RATE) if audio else None
         fallback_time = origin + position
         streams = [video] + ([audio] if audio else [])
@@ -352,7 +356,7 @@ def stream_movie(sock, args):
     import av
     try:
         for kind, payload, metadata in events(args.path, max(0, args.position), args.field_order,
-                                              args.deinterlace, args.decode_threads, args.video_only, args.portrait):
+                                              args.deinterlace, args.decode_threads, args.video_only, args.portrait, args.wide):
             send(sock, kind, payload, **metadata)
     except av.error.InvalidDataError:
         # Do not expose the full local path in the player's error dialog.
@@ -376,6 +380,7 @@ def main():
     parser.add_argument("--deinterlace", action="store_true")
     parser.add_argument("--portrait", choices=("auto", "always", "off"), default="auto")
     parser.add_argument("--decode-threads", type=int, choices=range(65), default=0)
+    parser.add_argument("--wide", action="store_true", help="Crop to 16:9 before encoding the fixed 560x420 raster")
     parser.add_argument("--video-only", action="store_true")
     # pathlib would turn https:// into https:/ and break signed URLs.
     parser.add_argument("path")

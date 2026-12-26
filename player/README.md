@@ -1,4 +1,8 @@
-# TurnTVPlayer v1.2.7
+# TurnTVPlayer v1.3.0
+
+**映像調整 → モニター** で「4:3（標準）」と「16:9（地デジ）」を切り替えます。映像上でホイールを上に回すと拡大、下に回すと縮小します（1段1.1倍、10～800%）。画面比率と倍率は次回起動時にも引き継ぎます。
+
+**Picture → Monitor** switches between 4:3 and 16:9. Scroll over the picture to zoom in or out (10–800%). Both settings persist across sessions.
 
 TurnTVのNTSC/RF・CRT表現と映り込み付きベゼルを継承した動画プレーヤーです。
 TurnTVリポジトリ内の別アプリとして追加しています。TurnTV本体は従来の画面キャプチャ用です。
@@ -19,11 +23,11 @@ ZIPをすべて展開し、`turnTVPlayer.exe`、`turntv_decoder.exe`、`turntv.d
 
 ### Portrait video and CRT rotation
 
-Under **Picture → CRT rotation**, choose **Auto** to detect orientation when opening a file. **Off** keeps the original 4:3 crop and disables both rotations until you select Auto. **90° clockwise**, **90° counterclockwise** and **180°** override the current file. Controls always stay upright.
+Under **Picture → CRT rotation**, choose **Auto** to detect orientation when opening a file. **Off** keeps the selected monitor crop and disables both rotations until you select Auto. **90° clockwise**, **90° counterclockwise** and **180°** override the current file. Controls always stay upright.
 
 - **Show portrait videos sideways** defaults to **Auto**. In Auto, portrait videos stay upright until you explicitly select a 90° rotation. **On** keeps them sideways and **Off** keeps them upright. This setting does not affect landscape videos or override CRT rotation set to Off or 180°.
 - Choosing either 90° direction also saves your preferred direction for Auto under your Windows account. The default is clockwise.
-- For a sideways recording stored as landscape video, use either 90° direction to turn it upright. **180°** displays the centered 4:3 picture upside down.
+- For a sideways recording stored as landscape video, use either 90° direction to turn it upright. **180°** displays the centered picture upside down.
 
 ### 縦長動画とブラウン管回転
 
@@ -31,10 +35,10 @@ Under **Picture → CRT rotation**, choose **Auto** to detect orientation when o
 
 | 設定 | 動作 |
 | --- | --- |
-| 自動判定 | ファイルを開いたときに縦横比を判定します。縦長なら全体を表示し、横長なら中央4:3を表示します。 |
-| 無効 | 内部回転と表示時の逆回転を止めて中央4:3で表示します。「自動判定」を選ぶまで、再起動しても無効のままです。 |
+| 自動判定 | ファイルを開いたときに縦横比を判定します。縦長なら全体を表示し、横長なら選択した画面比率で中央を表示します。 |
+| 無効 | 内部回転と表示時の逆回転を止めて選択した画面比率で表示します。「自動判定」を選ぶまで、再起動しても無効のままです。 |
 | 右90°・左90° | 縦長動画は処理方向を選択します。横長動画は映像を指定方向に回して表示します。 |
-| 180° | 中央4:3の映像を上下逆のまま表示します。 |
+| 180° | 選択した画面比率の映像を上下逆のまま表示します。 |
 
 「縦長を横に倒す」は次の3種類です。横長動画には影響しません。「ブラウン管回転」が「無効」または「180°」のときは、そちらを優先します。
 
@@ -84,7 +88,7 @@ HLSの配信マニフェストは1局として扱います。局名にはM3Uの 
 ## 表示仕様
 
 - 内部映像は **560×420**。420は色形式の「4:2:0」や480の意味ではなく、縦420画素です。
-- 16:9動画は左右を各12.5%切り、中央の4:3だけを表示します。横につぶしません。
+- 横長動画は選んだ比率に合わせて中央を切り出します。4:3では16:9動画の左右を各12.5%切り、16:9では全幅を表示します。4:3動画を16:9にすると上下が切れます。RF処理は両モードとも560×420で行い、表示時に横幅を調整します。
 - DVD/DVなどの非正方形ピクセルも、サンプルアスペクト比を考慮して切り出します。
 - プログレッシブ動画は420p。インターレース動画は **420ラインのラスターに210ラインずつ**、元動画のPTS順で交互に表示します（420i）。
 - 420iでは直前のフィールドの絵を反対側の210ラインに残します。「映像調整」→「前フィールドの明るさ」で0（消灯）〜1（同じ明るさ）を指定できます。初期値は0.72です。自動判定・TFF・BFFで有効です。再生開始・シーク直後の最初のフィールドには前の映像を持ち越しません。
@@ -92,7 +96,7 @@ HLSの配信マニフェストは1局として扱います。局名にはM3Uの 
 - 29.97フレーム/秒のインターレース動画なら59.94フィールド/秒、25なら50フィールド/秒。再生を止めると映像・フィールド・音声も止まります。
 - フィールド順は終了時の選択（自動／上先行 TFF／下先行 BFF／プログレッシブ）を次回起動時に復元します。初期値は「自動」です。
 - 音声がある場合は、音声出力で消費したサンプル数を再生時計に使用します。シークでは音声・映像のバッファを破棄し、指定時刻前のデータを捨てます。
-- 横長動画は4:3、縦長動画は元の縦横比を保って拡大縮小します。フィールド表示は通常の液晶上のラスター再現であり、HDMI信号自体をインターレース方式へ切り替える機能ではありません。
+- 横長動画は選択した比率、縦長動画は元の縦横比を保って拡大縮小します。フィールド表示は通常の液晶上のラスター再現であり、HDMI信号自体をインターレース方式へ切り替える機能ではありません。
 - 全フィールドを別々に見せるには、ディスプレイのリフレッシュレートと描画性能がフィールドレートを満たす必要があります。不足や表示遅延による省略は画面に表示します。
 
 ## ユーザープリセット

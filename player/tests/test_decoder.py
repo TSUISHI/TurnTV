@@ -125,6 +125,18 @@ class DecoderTests(unittest.TestCase):
             self.assertGreater(rgb[:, :, 1].min(), 250)
             self.assertLess(rgb[:, :, (0, 2)].max(), 5)
 
+    def test_wide_preserves_edges_in_fixed_signal_raster(self):
+        self.assertEqual(decoder.crop_rect(720, 480, Fraction(32, 27), wide=True), (720, 480, 0, 0))
+        self.assertEqual(decoder.crop_rect(640, 480, wide=True), (640, 360, 0, 60))
+        for mode, height in (("auto", 420), ("tff", 210)):
+            frames = [e for e in decoder.events(self.progressive, mode=mode, wide=True) if e[0] == "video"]
+            self.assertEqual(len(frames), 25 if mode == "auto" else 50)
+            for _, payload, header in frames:
+                self.assertEqual((header["width"], header["height"]), (560, height))
+                rgb = np.frombuffer(payload, np.uint8).reshape(height, 560, 3)
+                for channel, x in enumerate((0, 280, 559)):
+                    self.assertGreater(rgb[:, x, channel].min(), 250)
+
     def test_forced_field_order_with_odd_chroma_height(self):
         stream = SimpleNamespace(sample_aspect_ratio=1, codec_context=SimpleNamespace(field_order=1))
         image = np.zeros((554, 750, 3), dtype=np.uint8)
@@ -195,7 +207,7 @@ class DecoderTests(unittest.TestCase):
         path = self.root / "broken.mp4"
         path.write_bytes(b"invalid data")
         args = SimpleNamespace(path=path, position=0, field_order="auto", deinterlace=False,
-                               decode_threads=0, video_only=False, portrait="auto")
+                               decode_threads=0, video_only=False, portrait="auto", wide=False)
         left, right = socket.socketpair()
         with left, right:
             decoder.stream_movie(left, args)
