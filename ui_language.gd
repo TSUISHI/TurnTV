@@ -10,6 +10,14 @@ static func text(source: String) -> String:
     return source if japanese else ENGLISH.get(source, source)
 
 const ENGLISH := {
+    "ネットワーク": "Network",
+    "PC一覧": "Computers",
+    "更新": "Refresh",
+    "検索中… 共有パスも入力できます。": "Searching… You can also enter a share path.",
+    "ネットワークを参照できません。": "Network browsing unavailable.",
+    "検索がタイムアウトしました。": "Search timed out.",
+    "共有フォルダーを開けません。": "Cannot open the shared folder.",
+    "一覧にない場合は共有パスを入力してください。": "If not listed, enter the share path.",
     "終了": "Exit",
     "TVパラメータ調節（右クリックで閉じる）": "TV Settings (right-click to close)",
     "取得元モニターを選択": "Select Capture Monitor",

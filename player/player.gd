@@ -592,6 +592,8 @@ func _build_player_ui() -> void:
         "*.m3u,*.m3u8" + links + ";M3U / IPTV", "*;" + UI.text("すべてのファイル")])
     dialog.files_selected.connect(_files_selected)
     add_child(dialog)
+    if OS.get_name() == "Windows":
+        preload("res://player/network_picker.gd").new().install(dialog)
     var movies := OS.get_system_dir(OS.SYSTEM_DIR_MOVIES)
     if not movies.is_empty() and DirAccess.dir_exists_absolute(movies):
         dialog.current_dir = movies

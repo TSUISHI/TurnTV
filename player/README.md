@@ -1,4 +1,8 @@
-# TurnTVPlayer v1.3.0
+# TurnTVPlayer v1.3.1
+
+**開く → ドライブ一覧 → Network** でPC名、共有フォルダーの順にダブルクリックします。検索中でも `\\PC名\共有名` を入力して「開く」を押せます。Windowsのネットワーク探索で見つからないPCも、共有パスが分かれば直接開けます。
+
+**Open → drive list → Network** lists computers and shared folders. Double-click an entry or enter a path such as `\\server\share` while discovery is running.
 
 **映像調整 → モニター** で「4:3（標準）」と「16:9（地デジ）」を切り替えます。映像上でホイールを上に回すと拡大、下に回すと縮小します（1段1.1倍、10～800%）。画面比率と倍率は次回起動時にも引き継ぎます。
 
