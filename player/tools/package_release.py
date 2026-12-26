@@ -36,13 +36,13 @@ def main():
 
 - 「映像調整」→「モニター」で **4:3（標準）** と **16:9（地デジ）** を切り替えられます。16:9の動画は16:9を選ぶと左右まで表示できます。RF処理の内部解像度はどちらも560×420です。
 - 映像上でマウスホイールを回すと、10～800%の範囲で拡大・縮小できます。画面比率と倍率は次回起動時にも引き継ぎます。
-- 上先行（TFF）または下先行（BFF）に設定すると、一部の動画で読み取りエラーが出る問題を修正しました。
+- 軽微な不具合を解消しました。
 
 ### What's new
 
 - Select **4:3** or **16:9** under **Picture → Monitor**. The 16:9 setting shows the full width of widescreen videos while retaining the 560×420 RF signal raster.
 - Scroll over the picture to zoom from 10% to 800%. The player remembers both the monitor setting and zoom level.
-- Fixed a playback error for certain video dimensions when forcing top or bottom field first.
+- Fixed minor bugs.
 
 ### Download / ダウンロード
 
