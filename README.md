@@ -63,9 +63,11 @@ Drop the M3U file onto TurnTVPlayer and use **← / →** to switch between Weat
 
 The stream URLs come from [Free-TV’s Japan list](https://github.com/Free-TV/IPTV/blob/master/lists/japan.md). Availability may change over time and varies by region.
 
+Drag the picture or bezel with the left mouse button to move both together. Press **0** to center the picture and restore 100% zoom.
+
 ### Portrait video and CRT rotation
 
-Under **Picture → CRT rotation**, choose **Auto** to detect orientation when opening a file. **Off** keeps the selected monitor crop and disables both rotations until you select Auto. **90° clockwise**, **90° counterclockwise** and **180°** override the current file. Controls always stay upright.
+Under **Picture → CRT rotation**, choose **Auto** to detect orientation when opening a file. **Off** shows the full portrait video upright with horizontal scanlines. It stays off until you select Auto. **90° clockwise**, **90° counterclockwise** and **180°** override the current file. Controls always stay upright.
 
 - **Show portrait videos sideways** defaults to **Auto**. In Auto, portrait videos stay upright until you explicitly select a 90° rotation. **On** keeps them sideways and **Off** keeps them upright. This setting does not affect landscape videos or override CRT rotation set to Off or 180°.
 - Choosing either 90° direction also saves your preferred direction for Auto under your Windows account. The default is clockwise.

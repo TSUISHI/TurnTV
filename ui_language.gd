@@ -50,6 +50,7 @@ const ENGLISH := {
     "右90°": "90° clockwise",
     "左90°": "90° counterclockwise",
     "無効": "Off",
+    "無効にすると、縦長動画を横向きの走査線で全体表示します。": "Off shows the full portrait frame with horizontal scanlines.",
     "右90°・左90°で選んだ向きは、次回の自動判定でも使われます。": "Auto remembers your last clockwise or counterclockwise choice.",
     "縦長を横に倒す": "Show portrait videos sideways",
     "自動": "Auto",

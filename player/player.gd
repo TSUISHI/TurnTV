@@ -54,6 +54,12 @@ var current_field := -1
 var last_deinterlaced := false
 var monitor_select: OptionButton
 var picture_area := Control.new()
+var picture_offset := Vector2.ZERO
+var bezel_margin := 0.0
+var picture_pressed := false
+var panning := false
+var pan_origin := Vector2.ZERO
+var picture_click := false
 var portrait_aspect := 0.0
 var sideways_input := false
 const PORTRAIT_MODES := ["auto", "off", "cw", "ccw", "180"]
@@ -196,6 +202,7 @@ func _ready() -> void:
     add_child(picture_area)
     move_child(picture_area, tv_display.get_index())
     tv_display.reparent(picture_area, false)
+    bezel_rect.reparent(picture_area, false)
     field_material.shader = load("res://player/field_lines.gdshader")
     bezel_material.set_shader_parameter("reflection_min_luma", 0.035)
     bezel_material.set_shader_parameter("reflection_outer_darkening", 0.5)
@@ -214,6 +221,7 @@ func _ready() -> void:
     _sync_param_controls()
     _update_tv_layout()
     get_window().size_changed.connect(_update_tv_layout)
+    get_window().focus_exited.connect(_cancel_picture_press)
     get_window().files_dropped.connect(_files_dropped)
     get_window().focus_exited.connect(_show_cursor)
     get_tree().auto_accept_quit = false
@@ -282,18 +290,18 @@ func _select_portrait_mode(value: String) -> bool:
         value = "cw" if preferred_clockwise else "ccw"
     portrait_select.select(maxi(0, PORTRAIT_MODES.find(value)))
     # Only an explicit Off or Auto changes the default for subsequent files.
-    # Landscape auto-detection also uses the decoder's "off" mode.
+    # Landscape auto-detection also uses the decoder's "crop" mode.
     var previous := decoder_orientation
     match value:
         "cw", "ccw":
             preferred_clockwise = value == "cw"
             decoder_orientation = "always"
         "180":
-            decoder_orientation = "off"
+            decoder_orientation = "crop"
         _:
             rotation_disabled = value == "off"
             decoder_orientation = "off" if rotation_disabled else "auto"
-    sideways_select.disabled = decoder_orientation == "off"
+    sideways_select.disabled = decoder_orientation in ["off", "crop"]
     _apply_crt_rotation()
     return previous != decoder_orientation
 
@@ -345,7 +353,7 @@ func _build_extra_options(vbox: VBoxContainer) -> void:
         if restart and decoder_pid > 0:
             seek_to(position_seconds)
     )
-    portrait_select.tooltip_text = UI.text("右90°・左90°で選んだ向きは、次回の自動判定でも使われます。")
+    portrait_select.tooltip_text = UI.text("無効にすると、縦長動画を横向きの走査線で全体表示します。") + "\n" + UI.text("右90°・左90°で選んだ向きは、次回の自動判定でも使われます。")
     sideways_select = _choice_option(vbox, "縦長を横に倒す", ["自動", "無効", "有効"])
     sideways_select.tooltip_text = UI.text("自動では、右90°・左90°を手動で選んだときだけ横倒しにします。")
     sideways_select.item_selected.connect(func(index: int):
@@ -1136,7 +1144,7 @@ func _apply_crt_rotation() -> void:
     var mode: String = PORTRAIT_MODES[portrait_select.selected]
     var reverse := mode == "180"
     display_turn = 0
-    if portrait_aspect > 0.0 and decoder_orientation != "off":
+    if portrait_aspect > 0.0 and decoder_orientation in ["auto", "always"]:
         var direction := 1 if preferred_clockwise else -1
         if sideways_input:
             # Landscape input was never rotated by the decoder.
@@ -1166,7 +1174,7 @@ func _show_video(packet: Dictionary, preceding: Dictionary = {}) -> void:
         first_video_seen = true
         # Reuse the opening decision on seek, resume and loop, keeping Auto in the UI.
         if not live and decoder_orientation == "auto":
-            decoder_orientation = "always" if aspect > 0.0 else "off"
+            decoder_orientation = "always" if aspect > 0.0 else "crop"
         tune_queue.clear()
         playlist.mark_failed(movie_path, false)
         if OS.get_environment("TURNTVPLAYER_TRACE") == "1":
@@ -1207,7 +1215,7 @@ func _update_video_status() -> void:
         mode_text = UI.text("420p / %.2f fps（解除）") % (fps * 2.0)
     var status_format := UI.text("%s — %s / 中央16:9") if monitor_select.selected == 1 else UI.text("%s — %s / 中央4:3")
     if portrait_aspect > 0.0:
-        status_format = UI.text("%s — %s / 縦長") if display_turn != 0 else UI.text("%s — %s / 横倒し")
+        status_format = UI.text("%s — %s / 縦長") if _is_upright() else UI.text("%s — %s / 横倒し")
     status_label.text = status_format % [playlist.names[movie_path], mode_text]
     var refresh := DisplayServer.screen_get_refresh_rate(get_window().current_screen)
     if current_field >= 0 and refresh > 0 and refresh + 0.1 < fps * 2.0:
@@ -1266,6 +1274,9 @@ func _time_text(value: float) -> String:
     var seconds := maxi(0, int(value))
     return "%02d:%02d:%02d" % [seconds / 3600, (seconds / 60) % 60, seconds % 60] if seconds >= 3600 else "%02d:%02d" % [seconds / 60, seconds % 60]
 
+func _is_upright() -> bool:
+    return portrait_aspect > 0.0 and (decoder_orientation == "off" or display_turn != 0)
+
 func _update_tv_layout() -> void:
     if tv_display == null or bezel_rect == null:
         return
@@ -1273,23 +1284,26 @@ func _update_tv_layout() -> void:
     var view_area := Rect2(Vector2(0, 82), Vector2(win_size.x, maxf(1.0, win_size.y - 164)))
     if screen_check.button_pressed:
         view_area = Rect2(Vector2.ZERO, win_size)
-    var margin := clampf(minf(view_area.size.x, view_area.size.y) * 0.06, 8.0, 160.0) if bool(param_values.get("bezel_enabled", false)) else 0.0
-    var inset := 0.0 if screen_check.button_pressed and margin == 0.0 else margin + 4.0
+    bezel_margin = clampf(minf(view_area.size.x, view_area.size.y) * 0.06, 8.0, 160.0) if bool(param_values.get("bezel_enabled", false)) else 0.0
+    var inset := 0.0 if screen_check.button_pressed and bezel_margin == 0.0 else bezel_margin + 4.0
     var available := (view_area.size - Vector2.ONE * inset * 2.0).max(Vector2.ONE)
     picture_area.position = view_area.position
     picture_area.size = view_area.size
     # RF always samples 560x420. Expand anamorphic video only at the CRT output.
     var display_size := Vector2(16, 9) if monitor_select.selected == 1 else Vector2(4, 3)
-    if portrait_aspect > 0.0 and decoder_orientation != "off":
-        display_size = Vector2(portrait_aspect, 1.0) if display_turn != 0 else Vector2(1.0, portrait_aspect)
+    if portrait_aspect > 0.0:
+        display_size = Vector2(portrait_aspect, 1.0) if _is_upright() else Vector2(1.0, portrait_aspect)
     tv_display.size = display_size * minf(available.x / display_size.x, available.y / display_size.y) * zoom
-    tv_display.position = (view_area.size - tv_display.size) * 0.5
+    # Leave a grab area visible even after a window resize or zoom change.
+    var limit := (view_area.size + tv_display.size) * 0.5 - tv_display.size.min(Vector2(32, 32))
+    picture_offset = picture_offset.clamp(-limit, limit)
+    tv_display.position = (view_area.size - tv_display.size) * 0.5 + picture_offset
     var screen := tv_display.get_global_rect()
     var visible_screen := screen.intersection(view_area)
     if progress_panel != null:
         overlay_controls.visible = screen_check.button_pressed or get_window().mode == Window.MODE_FULLSCREEN
         var bar_height := 74.0 if overlay_controls.visible else 36.0
-        var bar_width := clampf((view_area.size.x if display_turn != 0 else visible_screen.size.x) - 24, 400, 1100)
+        var bar_width := clampf((view_area.size.x if _is_upright() else visible_screen.size.x) - 24, 400, 1100)
         progress_panel.size = Vector2(bar_width, bar_height)
         progress_panel.position = Vector2(view_area.get_center().x - progress_panel.size.x * 0.5,
             maxf(view_area.position.y, visible_screen.end.y - bar_height - 12))
@@ -1297,19 +1311,42 @@ func _update_tv_layout() -> void:
     capture_view.size = Vector2(VIDEO_SIZE)
     capture_view.position = Vector2.ZERO
     capture_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+    # The reflection shader samples in window coordinates inside the clip.
+    bezel_rect.position = -view_area.position
     bezel_rect.size = win_size
     var raster_size := Vector2(tv_display.size.y, tv_display.size.x) if display_turn != 0 else tv_display.size
     display_material.set_shader_parameter("output_size", raster_size)
     bezel_material.set_shader_parameter("window_size", win_size)
     bezel_material.set_shader_parameter("screen_rect", Vector4(screen.position.x / win_size.x, screen.position.y / win_size.y, tv_display.size.x / win_size.x, tv_display.size.y / win_size.y))
-    bezel_material.set_shader_parameter("carbon_distance_px", maxf(0, margin - 4.0))
+    bezel_material.set_shader_parameter("carbon_distance_px", maxf(0, bezel_margin - 4.0))
 
 func _draw() -> void:
     draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
 
+func _cancel_picture_press() -> void:
+    picture_pressed = false
+    panning = false
+
 func _input(event: InputEvent) -> void:
     if closing or progress_panel == null:
         return
+    # Start only on unhandled presses, then track across controls and the bezel.
+    if picture_pressed:
+        if event is InputEventMouseMotion:
+            _show_cursor()
+            var delta: Vector2 = event.position - press_pos
+            if panning or delta.length() > CLICK_MOVE_THRESHOLD:
+                panning = true
+                picture_offset = pan_origin + delta
+                _update_tv_layout()
+                get_viewport().set_input_as_handled()
+                return
+        elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+            if not panning and picture_click and movie_path != "":
+                click_timer.start()
+            _cancel_picture_press()
+            get_viewport().set_input_as_handled()
+            return
     if event is InputEventMouseMotion and event.relative != Vector2.ZERO:
         _show_cursor()
         if (live or duration > 0) and tv_display.get_global_rect().has_point(event.position):
@@ -1359,22 +1396,36 @@ func _unhandled_input(event: InputEvent) -> void:
         get_viewport().set_input_as_handled()
         return
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-        if not tv_display.get_global_rect().has_point(event.position):
+        var screen := tv_display.get_global_rect()
+        if not screen.grow(bezel_margin).intersection(picture_area.get_global_rect()).has_point(event.position):
+            return
+        if param_panel.visible and param_panel.get_global_rect().has_point(event.position):
             return
         get_viewport().set_input_as_handled()
-        if event.double_click:
+        click_timer.stop()
+        picture_click = screen.has_point(event.position)
+        if event.double_click and picture_click:
             if screen_check.button_pressed or get_window().mode == Window.MODE_FULLSCREEN:
                 toggle_fullscreen()
             else:
                 screen_check.button_pressed = true
-        elif movie_path != "":
-            click_timer.start()
+        else:
+            picture_pressed = true
+            press_pos = event.position
+            pan_origin = picture_offset
         return
     if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
         _toggle_settings()
     if not event is InputEventKey or not event.pressed or event.echo:
         return
     match event.keycode:
+        KEY_0, KEY_KP_0:
+            _cancel_picture_press()
+            zoom = 1.0
+            picture_offset = Vector2.ZERO
+            _update_tv_layout()
+            _command("100%")
+            get_viewport().set_input_as_handled()
         KEY_SPACE: toggle_pause()
         KEY_F11: toggle_fullscreen()
         KEY_ESCAPE:

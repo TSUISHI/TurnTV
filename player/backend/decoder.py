@@ -118,10 +118,12 @@ class VideoConverter:
             # Local files keep the initial choice across format changes.
             # A live stream can switch sources while the channel stays open.
             if self.portrait == "auto" and not self.live:
-                self.portrait = "always" if aspect < 1.0 else "off"
+                self.portrait = "always" if aspect < 1.0 else "crop"
             self.sideways = self.portrait == "always" and aspect >= 1.0
-            self.portrait_aspect = aspect if self.portrait != "off" and aspect < 1.0 else 0.0
-            self.turn = (90 - rotation) % 360 if self.portrait_aspect else 0
+            self.portrait_aspect = aspect if self.portrait != "crop" and aspect < 1.0 else 0.0
+            # Off honors phone metadata without turning the CRT raster.
+            crt_turn = 0 if self.portrait == "off" else 90
+            self.turn = (crt_turn - rotation) % 360 if self.portrait_aspect else 0
             if self.sideways:
                 # Untagged sideways recordings already have a horizontal raster.
                 self.portrait_aspect = 1.0 / aspect
@@ -378,7 +380,7 @@ def main():
     parser.add_argument("--position", type=float, default=0)
     parser.add_argument("--field-order", choices=("auto", "tff", "bff", "progressive"), default="auto")
     parser.add_argument("--deinterlace", action="store_true")
-    parser.add_argument("--portrait", choices=("auto", "always", "off"), default="auto")
+    parser.add_argument("--portrait", choices=("auto", "always", "off", "crop"), default="auto")
     parser.add_argument("--decode-threads", type=int, choices=range(65), default=0)
     parser.add_argument("--wide", action="store_true", help="Crop to 16:9 before encoding the fixed 560x420 raster")
     parser.add_argument("--video-only", action="store_true")

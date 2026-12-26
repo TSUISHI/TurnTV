@@ -25,13 +25,17 @@ Extract the entire ZIP and run `turnTVPlayer.exe`. Keep `turntv_decoder.exe` and
 
 ZIPをすべて展開し、`turnTVPlayer.exe`、`turntv_decoder.exe`、`turntv.dll` を同じフォルダーに置きます。`turnTVPlayer.exe` を起動し、動画をドロップするか **Ctrl+O** で開きます。クリックで再生・一時停止、ダブルクリックで枠なし全画面、**Esc** で元に戻ります。
 
+Drag the picture or bezel with the left mouse button to move both together. Press **0** to center the picture and restore 100% zoom.
+
 ### Portrait video and CRT rotation
 
-Under **Picture → CRT rotation**, choose **Auto** to detect orientation when opening a file. **Off** keeps the selected monitor crop and disables both rotations until you select Auto. **90° clockwise**, **90° counterclockwise** and **180°** override the current file. Controls always stay upright.
+Under **Picture → CRT rotation**, choose **Auto** to detect orientation when opening a file. **Off** shows the full portrait video upright with horizontal scanlines. It stays off until you select Auto. **90° clockwise**, **90° counterclockwise** and **180°** override the current file. Controls always stay upright.
 
 - **Show portrait videos sideways** defaults to **Auto**. In Auto, portrait videos stay upright until you explicitly select a 90° rotation. **On** keeps them sideways and **Off** keeps them upright. This setting does not affect landscape videos or override CRT rotation set to Off or 180°.
 - Choosing either 90° direction also saves your preferred direction for Auto under your Windows account. The default is clockwise.
 - For a sideways recording stored as landscape video, use either 90° direction to turn it upright. **180°** displays the centered picture upside down.
+
+映像またはベゼルを左ドラッグすると、両方をまとめて移動できます。**0キー**で倍率を100%に戻し、画面中央に配置します。
 
 ### 縦長動画とブラウン管回転
 
@@ -40,7 +44,7 @@ Under **Picture → CRT rotation**, choose **Auto** to detect orientation when o
 | 設定 | 動作 |
 | --- | --- |
 | 自動判定 | ファイルを開いたときに縦横比を判定します。縦長なら全体を表示し、横長なら選択した画面比率で中央を表示します。 |
-| 無効 | 内部回転と表示時の逆回転を止めて選択した画面比率で表示します。「自動判定」を選ぶまで、再起動しても無効のままです。 |
+| 無効 | 縦長動画は元の縦横比のまま全体を表示し、走査線は横向きになります。横長動画は選択した画面比率で中央を表示します。「自動判定」を選ぶまで、再起動しても無効のままです。 |
 | 右90°・左90° | 縦長動画は処理方向を選択します。横長動画は映像を指定方向に回して表示します。 |
 | 180° | 選択した画面比率の映像を上下逆のまま表示します。 |
 

@@ -1,5 +1,6 @@
 """Synthetic media regression tests. Run: python -m unittest discover -s player/tests -v"""
 from fractions import Fraction
+import contextlib
 import importlib.util
 from pathlib import Path
 import shutil
@@ -32,7 +33,7 @@ class NewsPlaylistTests(unittest.TestCase):
 
 
 class PortraitTests(unittest.TestCase):
-    def test_off_keeps_original_axes_and_center_crop(self):
+    def test_off_keeps_original_axes_and_full_portrait(self):
         # A clockwise turn would put the red left edge at the top.
         image = np.zeros((640, 360, 3), dtype=np.uint8)
         image[:, :80] = (255, 0, 0)
@@ -43,9 +44,9 @@ class PortraitTests(unittest.TestCase):
         result, _, _ = next(converter.convert(frame))
         raster = result.to_ndarray(format="rgb24")
         self.assertEqual(converter.turn, 0)
-        self.assertEqual(converter.portrait_aspect, 0)
+        self.assertEqual(converter.portrait_aspect, 9 / 16)
         self.assertGreater(raster[210, 10, 0], 220)
-        self.assertEqual(raster[:, :, 2].max(), 0)
+        self.assertGreater(raster[10, 280, 2], 220)
 
     def test_full_portrait_raster_and_phone_rotation(self):
         image = np.zeros((640, 360, 3), dtype=np.uint8)
@@ -63,6 +64,13 @@ class PortraitTests(unittest.TestCase):
                             stream.set_display_rotation(rotation)
                         output.mux(stream.encode(av.VideoFrame.from_ndarray(pixels, format='rgb24')))
                         output.mux(stream.encode(None))
+                    video = decoder.events(path, portrait="off")
+                    with contextlib.closing(video):
+                        payload, header = next((p, h) for k, p, h in video if k == "video")
+                        self.assertEqual(header["portrait_aspect"], 9 / 16)
+                        raster = np.frombuffer(payload, dtype=np.uint8).reshape(420, 560, 3)
+                        self.assertGreater(raster[10, 280, 0], 220)
+                        self.assertGreater(raster[-10, 280, 2], 220)
                     for kind, payload, header in decoder.events(path):
                         if kind == 'video':
                             self.assertEqual(header['portrait_aspect'], 9 / 16)

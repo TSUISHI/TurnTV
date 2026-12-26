@@ -88,8 +88,61 @@ func run() -> void:
     player.monitor_select.item_selected.emit(0)
     if not is_equal_approx(player.tv_display.size.aspect(), 4.0 / 3.0):
         failures += 1
+    player._select_portrait_mode("off")
+    var upright := packet(-1, Color.GRAY)
+    upright.portrait_aspect = 9.0 / 16.0
+    player._show_video(upright)
+    player._apply_param("bezel_enabled", true)
+    var portrait: Rect2 = player.tv_display.get_global_rect()
+    if not is_equal_approx(portrait.size.aspect(), upright.portrait_aspect) or player.display_material.get_shader_parameter("portrait_turn") != 0:
+        push_error("Off must preserve portrait with horizontal scanlines")
+        failures += 1
+    for start in [portrait.get_center(), Vector2(portrait.position.x - 10, portrait.get_center().y)]:
+        var mouse := InputEventMouseButton.new()
+        mouse.button_index = MOUSE_BUTTON_LEFT
+        mouse.position = start
+        mouse.pressed = true
+        root.push_input(mouse, true)
+        var motion := InputEventMouseMotion.new()
+        motion.relative = Vector2(42, 18)
+        motion.position = start + motion.relative
+        motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+        root.push_input(motion, true)
+        mouse.position = motion.position
+        mouse.pressed = false
+        root.push_input(mouse, true)
+        if not player.tv_display.get_global_rect().position.is_equal_approx(portrait.position + motion.relative) or not player.click_timer.is_stopped():
+            push_error("Picture or bezel drag failed")
+            failures += 1
+        player.zoom = 1.5
+        player._update_tv_layout()
+        var reset := InputEventKey.new()
+        reset.keycode = KEY_0
+        reset.pressed = true
+        root.push_input(reset, true)
+        if not player.tv_display.get_global_rect().is_equal_approx(portrait):
+            push_error("Reset failed")
+            failures += 1
+    # Isolate scanlines on a gray raster at three output pixels per line.
+    player._apply_param("signal_amount", 0.0)
+    player._apply_param("display_amount", 1.0)
+    player._apply_param("mask_strength", 0.0)
+    player._apply_param("scanline_strength", 1.0)
+    player.zoom = 1260.0 / portrait.size.y
+    player._update_tv_layout()
+    await process_frame
+    await RenderingServer.frame_post_draw
+    screen = root.get_texture().get_image()
+    var across := 0.0
+    var down := 0.0
+    for i in range(400, 440):
+        across += absf(screen.get_pixel(i, 365).g - screen.get_pixel(i + 1, 365).g)
+        down += absf(screen.get_pixel(420, i).g - screen.get_pixel(420, i + 1).g)
+    if down < 0.5 or down < across * 3:
+        push_error("Expected horizontal scanlines, variation x=%f y=%f" % [across, down])
+        failures += 1
     player.queue_free()
     await create_timer(0.2).timeout
     if failures == 0:
-        print("PASS: field history, gain, skipped fields, progressive, RF widescreen and wheel zoom")
+        print("PASS: field history, gain, skipped fields, progressive, RF widescreen, zoom, portrait scanlines, pan and reset")
     quit(1 if failures else 0)
