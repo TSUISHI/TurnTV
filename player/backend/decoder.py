@@ -133,7 +133,17 @@ class VideoConverter:
         elif interlaced:
             # FFmpeg separates before scaling/converting chroma; fields never mix.
             if self.separator is None:
-                filters = [] if self.mode == "auto" else [("setfield", self.mode)]
+                # separatefields requires even row counts in every plane.
+                # Trim only at the bottom to preserve top/bottom line parity
+                # (e.g. 554 lines of 4:2:0 have 277 chroma rows).
+                height = frame.height
+                while height > 0 and (height % 2 or frame.format.chroma_height(height) % 2):
+                    height -= 1
+                filters = []
+                if 0 < height < frame.height:
+                    filters.append(("crop", f"iw:{height}:0:0:exact=1"))
+                if self.mode != "auto":
+                    filters.append(("setfield", self.mode))
                 self.separator = graph_for(frame, filters + [("separatefields", "")])
             fallback = 1 if int(self.stream.codec_context.field_order) in (3, 4) else 0
             forced = {"tff": 0, "bff": 1}.get(self.mode)

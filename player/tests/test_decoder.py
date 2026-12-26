@@ -125,6 +125,21 @@ class DecoderTests(unittest.TestCase):
             self.assertGreater(rgb[:, :, 1].min(), 250)
             self.assertLess(rgb[:, :, (0, 2)].max(), 5)
 
+    def test_forced_field_order_with_odd_chroma_height(self):
+        stream = SimpleNamespace(sample_aspect_ratio=1, codec_context=SimpleNamespace(field_order=1))
+        image = np.zeros((554, 750, 3), dtype=np.uint8)
+        image[::2] = 255
+        for mode, first in (("tff", 0), ("bff", 1)):
+            with self.subTest(mode=mode):
+                frame = av.VideoFrame.from_ndarray(image, format="rgb24").reformat(format="yuv420p")
+                frame.pts, frame.time_base = 0, Fraction(1, 60)
+                converter = decoder.VideoConverter(stream, mode)
+                fields = list(converter.convert(frame)) + list(converter.flush())
+                self.assertEqual([p for _, p, _ in fields], [first, first ^ 1])
+                for field, parity, _ in fields:
+                    self.assertEqual((field.width, field.height), (560, 210))
+                    self.assertAlmostEqual(field.to_ndarray().mean(), 255 * (1 - parity), delta=5)
+
     def test_timestamp_seek_progressive(self):
         frames = [e for e in decoder.events(self.progressive, .51) if e[0] == 'video']
         self.assertAlmostEqual(frames[0][2]['pts'], .52)
