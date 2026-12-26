@@ -32,17 +32,17 @@ def main():
     version = (Path(__file__).resolve().parents[1] / 'VERSION').read_text(encoding='utf-8').strip()
     notes = f'''## TurnTVPlayer v{version} — Windows x64
 
-### CRT rotation and sideways playback
+### 更新内容
 
-- Under **Picture → CRT rotation**, select **90° clockwise** or **90° counterclockwise** to rotate the current video. Auto remembers the last direction you chose. The initial direction is clockwise.
-- **Show portrait videos sideways** defaults to **Auto**. Portrait videos stay upright unless you select a 90° rotation. Choose **On** to keep them sideways or **Off** to keep them upright.
-- **180°** leaves the picture upside down. The controls stay upright. Setting **CRT rotation** to **Off** disables rotation until you select **Auto**, even after a restart.
+- 「映像調整」→「モニター」で **4:3（標準）** と **16:9（地デジ）** を切り替えられます。16:9の動画は16:9を選ぶと左右まで表示できます。RF処理の内部解像度はどちらも560×420です。
+- 映像上でマウスホイールを回すと、10～800%の範囲で拡大・縮小できます。画面比率と倍率は次回起動時にも引き継ぎます。
+- 上先行（TFF）または下先行（BFF）に設定すると、一部の動画で読み取りエラーが出る問題を修正しました。
 
-### ブラウン管回転と横倒し表示
+### What's new
 
-- 「映像調整」→「ブラウン管回転」で「右90°」「左90°」を選べます。初期の向きは右回転で、最後に選んだ方向をユーザーごとに記憶します。
-- 「縦長を横に倒す」の初期設定は「自動」です。通常は正立し、右90°・左90°を指定したときだけ横倒しになります。「有効」で横倒し、「無効」で正立に固定できます。
-- 「180°」では映像だけが上下逆になります。「ブラウン管回転」を「無効」にすると、再起動しても「自動判定」を選ぶまで無効のままです。
+- Select **4:3** or **16:9** under **Picture → Monitor**. The 16:9 setting shows the full width of widescreen videos while retaining the 560×420 RF signal raster.
+- Scroll over the picture to zoom from 10% to 800%. The player remembers both the monitor setting and zoom level.
+- Fixed a playback error for certain video dimensions when forcing top or bottom field first.
 
 ### Download / ダウンロード
 
