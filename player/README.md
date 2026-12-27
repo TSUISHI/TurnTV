@@ -25,9 +25,9 @@ v1.2.3では、ファイル選択画面でフォルダーのショートカッ�
 
 ## Quick start / はじめに
 
-Extract the entire ZIP and run `turnTVPlayer.exe`. Keep `turntv_decoder.exe` and `turntv.dll` in the same folder. Drop a video onto the player or press **Ctrl+O**. Click to pause or resume, double-click for borderless full screen, and press **Esc** to return.
+Extract the entire ZIP and run `turnTVPlayer.exe`. Keep `Updater.exe`, `turntv_decoder.exe` and `turntv.dll` in the same folder. Drop a video onto the player or press **Ctrl+O**. Click to pause or resume, double-click for borderless full screen, and press **Esc** to return.
 
-ZIPをすべて展開し、`turnTVPlayer.exe`、`turntv_decoder.exe`、`turntv.dll` を同じフォルダーに置きます。`turnTVPlayer.exe` を起動し、動画をドロップするか **Ctrl+O** で開きます。クリックで再生・一時停止、ダブルクリックで枠なし全画面、**Esc** で元に戻ります。
+ZIPをすべて展開し、`turnTVPlayer.exe`、`Updater.exe`、`turntv_decoder.exe`、`turntv.dll` を同じフォルダーに置きます。`turnTVPlayer.exe` を起動し、動画をドロップするか **Ctrl+O** で開きます。クリックで再生・一時停止、ダブルクリックで枠なし全画面、**Esc** で元に戻ります。
 
 Drag the picture or bezel with the left mouse button to move both together. Press **0** to center the picture and restore 100% zoom.
 
@@ -93,9 +93,9 @@ HLSの配信マニフェストは1局として扱います。局名にはM3Uの 
 
 ## Windows版ダウンロード
 
-[TurnTVPlayer v1.3.1（Windows x64 ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.1/turnTVPlayer-Windows-x64.zip) ・ [ZIPのSHA-256](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.1/turnTVPlayer-Windows-x64.zip.sha256)
+[TurnTVPlayer v1.3.2（Windows x64 ZIP）](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.2/turnTVPlayer-Windows-x64.zip) ・ [ZIPのSHA-256](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.2/turnTVPlayer-Windows-x64.zip.sha256)
 
-**旧版**　[v1.3.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.0/turnTVPlayer-Windows-x64.zip) ・ [v1.2.7](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.7/turnTVPlayer-Windows-x64.zip) ・ [v1.2.6](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.6/turnTVPlayer-Windows-x64.zip) ・ [v1.2.5](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.5/turnTVPlayer-Windows-x64.zip) ・ [v1.2.4](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) ・ [v1.2.3](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) ・ [v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) ・ [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) ・ [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) ・ [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
+**旧版**　[v1.3.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.1/turnTVPlayer-Windows-x64.zip) ・ [v1.3.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.0/turnTVPlayer-Windows-x64.zip) ・ [v1.2.7](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.7/turnTVPlayer-Windows-x64.zip) ・ [v1.2.6](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.6/turnTVPlayer-Windows-x64.zip) ・ [v1.2.5](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.5/turnTVPlayer-Windows-x64.zip) ・ [v1.2.4](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) ・ [v1.2.3](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) ・ [v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) ・ [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) ・ [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) ・ [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
 
 ## 表示仕様
 
@@ -185,7 +185,7 @@ python -m pip install -r player/backend/requirements.txt pyinstaller scons
 python player/tools/build_windows.py --godot "C:\Tools\Godot_v4.6-stable_win64.exe"
 ```
 
-出力先は`dist/turnTVPlayer/`です。`turnTVPlayer.exe`、`turntv_decoder.exe`、`turntv.dll`を含むフォルダーごと配布してください。同梱デコーダーがある配布版では、利用者のPCへのPythonインストールは不要です。ライセンス文書も同じフォルダーで配布してください。
+出力先は`dist/turnTVPlayer/`です。`turnTVPlayer.exe`、`Updater.exe`、`turntv_decoder.exe`、`turntv.dll`を含むフォルダーごと配布してください。同梱デコーダーがある配布版では、利用者のPCへのPythonインストールは不要です。ライセンス文書も同じフォルダーで配布してください。
 
 ## 検証
 
