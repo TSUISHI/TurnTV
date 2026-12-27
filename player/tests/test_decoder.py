@@ -134,8 +134,19 @@ class DecoderTests(unittest.TestCase):
             self.assertLess(rgb[:, :, (0, 2)].max(), 5)
 
     def test_wide_preserves_edges_in_fixed_signal_raster(self):
-        self.assertEqual(decoder.crop_rect(720, 480, Fraction(32, 27), wide=True), (720, 480, 0, 0))
-        self.assertEqual(decoder.crop_rect(640, 480, wide=True), (640, 360, 0, 60))
+        for width, sar, border in [(640, 1, 70), (720, Fraction(8, 9), 70), (720, Fraction(32, 27), 0)]:
+            stream = SimpleNamespace(sample_aspect_ratio=sar, codec_context=SimpleNamespace(field_order=1))
+            for mode in ("auto", "tff"):
+                frame = av.VideoFrame.from_ndarray(np.full((480, width, 3), 255, np.uint8), format="rgb24")
+                frame.pts, frame.time_base = 0, Fraction(1, 30)
+                converter = decoder.VideoConverter(stream, mode, wide=True)
+                results = list(converter.convert(frame)) + list(converter.flush())
+                self.assertEqual(len(results), 1 if mode == "auto" else 2)
+                for result, _, _ in results:
+                    pixels = result.to_ndarray()
+                    expected = np.zeros_like(pixels)
+                    expected[:, border:560-border] = 255
+                    np.testing.assert_array_equal(pixels, expected)
         for mode, height in (("auto", 420), ("tff", 210)):
             frames = [e for e in decoder.events(self.progressive, mode=mode, wide=True) if e[0] == "video"]
             self.assertEqual(len(frames), 25 if mode == "auto" else 50)

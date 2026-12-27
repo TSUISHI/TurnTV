@@ -34,14 +34,14 @@ def send(sock, kind, data=b"", **metadata):
         sock.sendall(data)
 
 
-def crop_rect(width, height, sar=Fraction(1), interlaced=False, wide=False):
+def crop_rect(width, height, sar=Fraction(1), interlaced=False):
     """Centered monitor crop, accounting for non-square DVD/DV pixels."""
     # Keep rational DVD pixel ratios exact before rounding down to even rows.
     sar = sar or 1
     if not math.isfinite(sar) or sar <= 0:
         sar = 1
     sar = Fraction(sar)
-    x, y = (16, 9) if wide else (4, 3)
+    x, y = 4, 3
     cw = min(width, int(height * x / (y * sar)))
     ch = min(height, int(width * sar * y / x))
     # Chroma alignment; interlaced vertical cropping must preserve line parity.
@@ -180,14 +180,23 @@ class VideoConverter:
         interlaced = parity >= 0
         if self.converter is None:
             filters = []
-            if not self.portrait_aspect:
+            w, h = WIDTH, HEIGHT // 2 if interlaced else HEIGHT
+            if self.wide and not self.portrait_aspect:
+                # The CRT stretches 560x420 to 16:9. Fit in display space, then
+                # pad RGB so both fields have the same centered, black borders.
+                sar = self.stream.sample_aspect_ratio or 1
+                ratio = frame.width * (sar if sar > 0 else 1) * 9 / (frame.height * (2 if interlaced else 1) * 16)
+                if ratio < 1:
+                    w = max(2, 2 * round(WIDTH * ratio / 2))
+                else:
+                    h = max(2, 2 * round(h / ratio / 2))
+            elif not self.portrait_aspect:
                 full_height = frame.height * (2 if interlaced else 1)
-                cw, ch, cx, cy = crop_rect(frame.width, full_height, self.stream.sample_aspect_ratio, interlaced, self.wide)
+                cw, ch, cx, cy = crop_rect(frame.width, full_height, self.stream.sample_aspect_ratio, interlaced)
                 if interlaced:
                     ch, cy = ch // 2, cy // 2
                 filters.append(("crop", f"{cw}:{ch}:{cx}:{cy}"))
             # Scale before transposing so even 4K input rotates only a small raster.
-            w, h = WIDTH, HEIGHT // 2 if interlaced else HEIGHT
             if self.turn in (90, 270):
                 w, h = h, w
             filters.extend([("scale", f"{w}:{h}:flags=bicubic"), ("format", "pix_fmts=rgb24")])
@@ -195,6 +204,8 @@ class VideoConverter:
                 filters.append(("transpose", "clock" if self.turn == 90 else "cclock"))
             elif self.turn == 180:
                 filters.extend([("hflip", ""), ("vflip", "")])
+            if self.wide and not self.portrait_aspect and (w != WIDTH or h != (HEIGHT // 2 if interlaced else HEIGHT)):
+                filters.append(("pad", f"{WIDTH}:{HEIGHT // 2 if interlaced else HEIGHT}:(ow-iw)/2:(oh-ih)/2:black"))
             self.converter = graph_for(frame, filters)
         self.converter.push(frame)
         result = self.converter.pull()
@@ -382,7 +393,7 @@ def main():
     parser.add_argument("--deinterlace", action="store_true")
     parser.add_argument("--portrait", choices=("auto", "always", "off", "crop"), default="auto")
     parser.add_argument("--decode-threads", type=int, choices=range(65), default=0)
-    parser.add_argument("--wide", action="store_true", help="Crop to 16:9 before encoding the fixed 560x420 raster")
+    parser.add_argument("--wide", action="store_true", help="Fit within 16:9 before encoding the fixed 560x420 raster")
     parser.add_argument("--video-only", action="store_true")
     # pathlib would turn https:// into https:/ and break signed URLs.
     parser.add_argument("path")

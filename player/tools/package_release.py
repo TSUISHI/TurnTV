@@ -34,15 +34,13 @@ def main():
 
 ### 更新内容
 
-- 「映像調整」→「ブラウン管回転」を **無効** にすると、縦長動画の上下を切らずに、横向きの走査線で表示できます。
-- 映像やベゼルを左ドラッグしてブラウン管全体を移動できます。**0キー** で倍率を100%に戻し、中央に配置します。
-- 「開く」→ ドライブ一覧の **Network** から、Windowsの共有フォルダーを参照できます。共有パスの直接入力にも対応しました。
+- 16:9モニターで4:3動画の上下を切らず、左右に黒帯を付けて中央に表示します。
+- 起動時に新版を確認します。「はい」を選ぶと更新ファイルを検証して同じ場所にインストールし、再起動します。
 
 ### What's new
 
-- Set **Picture → CRT rotation** to **Off** to see the full portrait video upright with horizontal scanlines.
-- Drag the picture or bezel with the left mouse button to move the entire CRT. Press **0** to center it and restore 100% zoom.
-- Select **Network** in the drive list to browse Windows shared folders or enter a network path directly.
+- The 16:9 monitor centers 4:3 video with black side bars and preserves the full picture.
+- The player checks for updates at startup. Choose Yes to verify, install in place and restart.
 
 ### Download / ダウンロード
 

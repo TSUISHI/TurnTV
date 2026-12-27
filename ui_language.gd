@@ -10,6 +10,11 @@ static func text(source: String) -> String:
     return source if japanese else ENGLISH.get(source, source)
 
 const ENGLISH := {
+    "はい": "Yes",
+    "いいえ": "No",
+    "新しいプログラムが公開されています。バージョンアップしますか？": "A new version is available. Update now?",
+    "更新をダウンロードしています。完了後に再起動します。": "Downloading the update. The player will restart automatically.",
+    "更新できませんでした。通信状態とフォルダーの書き込み権限を確認してください。": "Update failed. Check your connection and folder permissions.",
     "ネットワーク": "Network",
     "PC一覧": "Computers",
     "更新": "Refresh",

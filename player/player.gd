@@ -226,6 +226,10 @@ func _ready() -> void:
     get_window().focus_exited.connect(_show_cursor)
     get_tree().auto_accept_quit = false
     get_window().close_requested.connect(_quit_app)
+    if OS.has_feature("windows") and OS.has_feature("template") and DisplayServer.get_name() != "headless":
+        var updater := preload("res://player/update.gd").new()
+        updater.restart_ready.connect(_quit_app)
+        add_child(updater)
     if not initial_file.is_empty():
         call_deferred("open_movie", initial_file)
 

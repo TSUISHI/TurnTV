@@ -73,7 +73,7 @@ name="turnTVPlayer"
 platform="Windows Desktop"
 runnable=true
 export_filter="all_resources"
-include_filter="player/icon/*.ico"
+include_filter="player/icon/*.ico,player/install.ps1"
 exclude_filter=""
 script_export_mode=2
 [preset.0.options]
