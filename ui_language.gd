@@ -10,6 +10,7 @@ static func text(source: String) -> String:
     return source if japanese else ENGLISH.get(source, source)
 
 const ENGLISH := {
+    "更新のための再生状態を保存できませんでした。": "Could not save playback state for the update.",
     "はい": "Yes",
     "いいえ": "No",
     "新しいプログラムが公開されています。バージョンアップしますか？": "A new version is available. Update now?",

@@ -1,6 +1,7 @@
 extends "res://main.gd"
 ## Video front end. Shares TurnTV's complete NTSC/CRT controls and bezel pipeline.
 
+const UPDATE_SESSION := "user://turntvplayer_update.cfg"
 const PLAYER_SETTINGS := "user://turntvplayer_settings.json"
 const USER_PRESET := "user://turntvplayer_preset.cfg"
 const OVERLAY_DELAY_MS := 300
@@ -226,9 +227,11 @@ func _ready() -> void:
     get_window().focus_exited.connect(_show_cursor)
     get_tree().auto_accept_quit = false
     get_window().close_requested.connect(_quit_app)
-    if OS.has_feature("windows") and OS.has_feature("template") and DisplayServer.get_name() != "headless":
+    if "--resume-update" in OS.get_cmdline_user_args():
+        call_deferred("_restore_update_session")
+    elif OS.has_feature("windows") and OS.has_feature("template") and DisplayServer.get_name() != "headless":
         var updater := preload("res://player/update.gd").new()
-        updater.restart_ready.connect(_quit_app)
+        updater.restart_ready.connect(_finish_update)
         add_child(updater)
     if not initial_file.is_empty():
         call_deferred("open_movie", initial_file)
@@ -692,7 +695,7 @@ func _set_live(enabled: bool) -> void:
         var seconds: int = button.get_meta("seconds")
         button.text = (UI.text("次の局") if seconds > 0 else UI.text("前の局")) if live else UI.text("%+d秒") % seconds
 
-func _play_entry(path: String) -> void:
+func _play_entry(path: String, start := 0.0, stay_paused := false) -> void:
     if closing or path.is_empty():
         return
     dialog.hide()
@@ -714,7 +717,7 @@ func _play_entry(path: String) -> void:
         _command(playlist.names[path])
     duration = 0.0
     dropped_fields = 0
-    _start_decoder(0.0, false, true)
+    _start_decoder(start, stay_paused, true)
 
 func _start_decoder(target: float, remain_paused: bool, foreground_on_start := false) -> void:
     if closing:
@@ -1489,8 +1492,11 @@ func _restore_position(saved: Vector2i) -> void:
         win.position = area.position + ((area.size - win.size).max(Vector2i.ZERO) / 2).max(decoration)
 
 func _save_settings() -> void:
+    _write_player_settings()
+
+func _write_player_settings() -> bool:
     if not instance.server.is_listening():
-        return
+        return false
     var file := FileAccess.open(PLAYER_SETTINGS, FileAccess.WRITE)
     if file:
         _remember_window()
@@ -1502,6 +1508,9 @@ func _save_settings() -> void:
             "portrait_mode": "off" if rotation_disabled else "auto",
             "window_position": [windowed_position.x, windowed_position.y],
             "window_size": [windowed_size.x, windowed_size.y]}, "  "))
+        file.flush()
+        return file.get_error() == OK
+    return false
 
 func _load_settings() -> void:
     if not FileAccess.file_exists(PLAYER_SETTINGS):
@@ -1533,14 +1542,40 @@ func _load_settings() -> void:
     if position_array is Array and position_array.size() == 2:
         _restore_position(Vector2i(int(position_array[0]), int(position_array[1])))
 
-func _quit_app() -> void:
+func _finish_update(marker: String) -> void:
+    if closing:
+        return
+    var state := ConfigFile.new()
+    state.set_value("session", "path", movie_path)
+    state.set_value("session", "position", position_seconds)
+    state.set_value("session", "paused", paused)
+    state.set_value("session", "offset", picture_offset)
+    playlist.save()
+    if not _write_player_settings() or state.save(UPDATE_SESSION) != OK or DirAccess.remove_absolute(marker) != OK:
+        OS.alert(UI.text("更新のための再生状態を保存できませんでした。"), "TurnTVPlayer")
+        return
+    _quit_app(true)
+
+func _restore_update_session() -> void:
+    var state := ConfigFile.new()
+    if state.load(UPDATE_SESSION) != OK:
+        return
+    DirAccess.remove_absolute(UPDATE_SESSION)
+    picture_offset = state.get_value("session", "offset", Vector2.ZERO)
+    _update_tv_layout()
+    var path: String = state.get_value("session", "path", "")
+    if playlist.names.has(path):
+        _play_entry(path, state.get_value("session", "position", 0.0), state.get_value("session", "paused", false))
+
+func _quit_app(settings_saved := false) -> void:
     if closing:
         return
     closing = true
     playlist.hide()
     dialog.hide()
     error_dialog.hide()
-    _save_settings()
+    if not settings_saved:
+        _save_settings()
     var drain_audio := audio_playback != null
     _stop_decoder()
     if drain_audio:

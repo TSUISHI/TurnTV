@@ -37,6 +37,10 @@ def main():
     version = (repo / 'player/VERSION').read_text(encoding='utf-8').strip()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
+    compiler = Path(os.environ['SystemRoot']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+    run(compiler, '/nologo', '/target:winexe', '/optimize+', '/platform:x64',
+        '/reference:System.Windows.Forms.dll', f'/out:{output / "Updater.exe"}',
+        repo / 'player/tools/Updater.cs')
     with tempfile.TemporaryDirectory(prefix='turntvplayer-build-') as temporary:
         work = Path(temporary)
         run(sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--onefile',
@@ -73,7 +77,7 @@ name="turnTVPlayer"
 platform="Windows Desktop"
 runnable=true
 export_filter="all_resources"
-include_filter="player/icon/*.ico,player/install.ps1"
+include_filter="player/icon/*.ico"
 exclude_filter=""
 script_export_mode=2
 [preset.0.options]

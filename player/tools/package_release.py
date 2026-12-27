@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import os
+import shutil
 from pathlib import Path
 import zipfile
 
@@ -19,7 +20,11 @@ def main():
     parser.add_argument('directory', type=Path)
     parser.add_argument('--output', type=Path, default=Path('dist/release'))
     args = parser.parse_args()
+    if not (args.directory / 'Updater.exe').is_file():
+        parser.error('Updater.exe is required in the Windows package')
     args.output.mkdir(parents=True, exist_ok=True)
+    # Automatic updates replace only the player. The ZIP is the complete install.
+    shutil.copyfile(args.directory / 'turnTVPlayer.exe', args.output / 'TurnTVPlayer.exe')
     files = sorted(p for p in args.directory.rglob('*') if p.is_file() and p.name != 'SHA256SUMS.txt')
     (args.directory / 'SHA256SUMS.txt').write_text(''.join(
         f'{sha256(p)}  {p.relative_to(args.directory).as_posix()}\n' for p in files), encoding='utf-8')
@@ -45,7 +50,7 @@ def main():
 ### Download / ダウンロード
 
 - ZIPをすべて展開し、同じフォルダーの turnTVPlayer.exe を起動してください。Pythonのインストールは不要です。
-- Extract the entire ZIP and keep turnTVPlayer.exe, turntv_decoder.exe and turntv.dll together. Python installation is not required.
+- Extract the entire ZIP and keep turnTVPlayer.exe, Updater.exe, turntv_decoder.exe and turntv.dll together. The standalone EXE is for updates only.
 - Binary checksums are inside SHA256SUMS.txt; the downloadable .sha256 verifies the ZIP itself.
 
 Source: `{os.environ.get('GITHUB_SHA', 'local build')}`

@@ -1,6 +1,6 @@
 # TurnTVPlayer v1.3.2
 
-Windows配布版は起動時にGitHubで正式版を確認します。「はい」を選ぶとZIPのダウンロードとSHA-256照合後に同じフォルダーへ展開し、ZIPを削除して再起動します。「いいえ」で現在の版を使い続けられます。
+初回はZIPをすべて展開し、同梱の `Updater.exe` を本体と同じフォルダーに置いてください。起動時に新版が見つかり「はい」を選ぶと、SHA-256を照合して `TurnTVPlayer_new.exe` を保存します。`Updater.exe` の起動後に設定と再生状態を保存して終了します。`Updater.exe` は終了を確認し、旧版を `TurnTVPlayer_old.exe` に退避して新版に差し替え、プレーヤーを再起動します。
 
 The Windows build checks GitHub at startup. Choose Yes to verify and install the release in place and restart. In 16:9 mode the full picture is centered with black borders.
 
