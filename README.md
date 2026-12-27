@@ -10,18 +10,18 @@ English | [日本語](README_ja.md)
 
 | App | Use it to | Download |
 |---|---|---|
-| **TurnTVPlayer** | Watch IPTV and play local videos | [Download TurnTVPlayer v1.3.1 (ZIP)](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.1/turnTVPlayer-Windows-x64.zip) |
+| **TurnTVPlayer** | Watch IPTV and play local videos | [Download TurnTVPlayer v1.3.2 (ZIP)](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.2/turnTVPlayer-Windows-x64.zip) |
 | **TurnTV** | View a live area of your desktop | [Download TurnTV v1.0.5 (EXE)](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.5/TurnTV_v1.0.5.exe) |
 
-[TurnTVPlayer release notes and SHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.3.1) · [TurnTV release notes](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.5)
+[TurnTVPlayer release notes and SHA-256](https://github.com/TSUISHI/TurnTV/releases/tag/player-v1.3.2) · [TurnTV release notes](https://github.com/TSUISHI/TurnTV/releases/tag/v1.0.5)
 
-**TurnTVPlayer v1.3.1 ZIP — SHA-256**
+**TurnTVPlayer v1.3.2 ZIP — SHA-256**
 
 ```text
-387B35F7A33E92F84387FE1F3B381A129C50B35F55B1C4BDF9D8CAB59694A0E7
+51E900AA16D95C0D238296DB4675F0AC17DD119CB633D8E449778EC1FB2EF02D
 ```
 
-**Previous TurnTVPlayer versions (Windows x64 ZIP)**  [v1.3.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.0/turnTVPlayer-Windows-x64.zip) · [v1.2.7](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.7/turnTVPlayer-Windows-x64.zip) · [v1.2.6](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.6/turnTVPlayer-Windows-x64.zip) · [v1.2.5](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.5/turnTVPlayer-Windows-x64.zip) · [v1.2.4](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) · [v1.2.3](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) · [v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) · [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) · [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) · [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
+**Previous TurnTVPlayer versions (Windows x64 ZIP)**  [v1.3.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.1/turnTVPlayer-Windows-x64.zip) · [v1.3.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.0/turnTVPlayer-Windows-x64.zip) · [v1.2.7](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.7/turnTVPlayer-Windows-x64.zip) · [v1.2.6](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.6/turnTVPlayer-Windows-x64.zip) · [v1.2.5](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.5/turnTVPlayer-Windows-x64.zip) · [v1.2.4](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.4/turnTVPlayer-Windows-x64.zip) · [v1.2.3](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.3/turnTVPlayer-Windows-x64.zip) · [v1.2.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.2.2/turnTVPlayer-Windows-x64.zip) · [v0.1.2](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.2/turnTVPlayer-Windows-x64.zip) · [v0.1.1](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.1/turnTVPlayer-Windows-x64.zip) · [v0.1.0](https://github.com/TSUISHI/TurnTV/releases/download/player-v0.1.0/turnTVPlayer-Windows-x64.zip)
 
 **Previous TurnTV releases (Windows x64 EXE)**  [v1.0.4](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.4/TurnTV_v1.0.4.exe) · [v1.0.3](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.3/TurnTV_v1.0.3.exe) · [v1.0.2](https://github.com/TSUISHI/TurnTV/releases/download/v1.0.2/TurnTV_v1.0.2.exe)
 
@@ -33,8 +33,8 @@ Starting with v1.2.2, TurnTVPlayer uses Japanese on systems with Japanese as the
 
 ### Play a video on Windows
 
-1. [Download the TurnTVPlayer ZIP](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.1/turnTVPlayer-Windows-x64.zip).
-2. Extract the entire archive. Keep `turnTVPlayer.exe`, `turntv_decoder.exe` and `turntv.dll` together. The packaged player includes its decoder, so you can run it without installing Python.
+1. [Download the TurnTVPlayer ZIP](https://github.com/TSUISHI/TurnTV/releases/download/player-v1.3.2/turnTVPlayer-Windows-x64.zip).
+2. Extract the entire archive. Keep `turnTVPlayer.exe`, `Updater.exe`, `turntv_decoder.exe` and `turntv.dll` together. The packaged player includes its decoder, so you can run it without installing Python.
 3. Start `turnTVPlayer.exe` and drop a video onto the window, or press **Ctrl+O**. Opening another video through Windows sends it to the running player.
 
 The player uses the first video and audio tracks. Supported formats include MP4, MKV, AVI, MOV, WebM and MPEG, depending on the codecs available in the bundled FFmpeg libraries.
@@ -77,7 +77,7 @@ Under **Picture → CRT rotation**, choose **Auto** to detect orientation when o
 
 ### What happens to the picture?
 
-- **Landscape video.** Select **Picture → Monitor** to center-crop to 4:3 or 16:9. Choose 16:9 to see the full width of widescreen videos. Both modes use the same 560 × 420 RF raster. Scroll over the picture to zoom from 10% to 800%. The player accounts for non-square pixels in DVD and DV footage.
+- **Landscape video.** Select **Picture → Monitor** to crop to 4:3 or fit the full picture in 16:9. The 16:9 setting centers 4:3 video with black side bars. Both modes use the same 560 × 420 RF raster. Scroll over the picture to zoom from 10% to 800%. The player accounts for non-square pixels in DVD and DV footage.
 - **Interlaced motion.** For interlaced recordings, the player separates the fields before scaling. A 29.97 fps recording displays 59.94 fields per second, alternating between two sets of 210 lines. The previous field stays visible at 72% brightness by default. Adjust it from 0% to 100% under **Previous Field Level**.
 - **Progressive playback.** Progressive video uses all 420 lines. For interlaced material, enable **Deinterlace** to reconstruct a full picture for each field with FFmpeg's BWDIF filter. You can override automatic field order with TFF or BFF.
 
